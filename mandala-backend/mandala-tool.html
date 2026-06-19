@@ -336,6 +336,45 @@ button:hover,
 	z-index: 1;
 }
 
+/* 目標の分類 (プロジェクト・エリア・習慣) 用のスタイル */
+.class-bar {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 3.5px;
+	border-top-left-radius: 6px;
+	border-bottom-left-radius: 6px;
+	pointer-events: none;
+	z-index: 5;
+}
+.class-bar.project { background-color: #5e9fe8; } /* Notionブルー */
+.class-bar.area { background-color: #72bc8f; }    /* グリーン */
+.class-bar.habit { background-color: #de9255; }   /* オレンジ */
+
+.class-badge {
+	position: absolute;
+	left: 6px;
+	top: 4px;
+	font-size: 8px;
+	font-weight: 700;
+	padding: 1px 3.5px;
+	border-radius: 3px;
+	opacity: 0;
+	transition: opacity 150ms ease;
+	pointer-events: none;
+	z-index: 5;
+	font-family: 'Outfit', 'Inter', sans-serif;
+	line-height: 1;
+}
+.mcell-wrapper:hover .class-badge,
+.mcell-wrapper:focus-within .class-badge {
+	opacity: 0.85;
+}
+.class-badge.project { color: #5e9fe8; border: 1px solid rgba(94, 159, 232, 0.25); background: rgba(94, 159, 232, 0.08); }
+.class-badge.area { color: #72bc8f; border: 1px solid rgba(114, 188, 143, 0.25); background: rgba(114, 188, 143, 0.08); }
+.class-badge.habit { color: #de9255; border: 1px solid rgba(222, 146, 85, 0.25); background: rgba(222, 146, 85, 0.08); }
+
 .mcell-wrapper:hover {
 	transform: scale(1.02);
 	z-index: 10;
@@ -874,7 +913,7 @@ textarea#jsonout {
 	<aside class="sidebar">
 		<div>
 			<h1 style="font-family: 'Outfit', sans-serif; font-size: 22px; display: flex; align-items: baseline; gap: 8px;">
-				Mandala Notion <span style="font-size: 11px; font-weight: normal; color: var(--notion-text-faint); font-family: 'Inter', sans-serif;">v2.1.0</span>
+				Mandala Notion <span style="font-size: 11px; font-weight: normal; color: var(--notion-text-faint); font-family: 'Inter', sans-serif;">v2.2.0</span>
 			</h1>
 			<p class="subtitle">マンダラチャート × Notion 連携</p>
 		</div>
@@ -1035,7 +1074,7 @@ textarea#jsonout {
 		</section>
 		
 		<footer class="notion-footer">
-			Mandala × Notion 連携ツール v2.1.0 — 1DB JSONモデル版 / 生成: J.A.R.V.I.S.
+			Mandala × Notion 連携ツール v2.2.0 — 1DB JSONモデル版 / 生成: J.A.R.V.I.S.
 		</footer>
 		
 	</main>
@@ -1046,6 +1085,17 @@ textarea#jsonout {
 	<div id="todoPanel" class="todo-panel">
 		<button type="button" id="btnCloseTodo" class="btn-close-todo" title="閉じる">&times;</button>
 		<h3 class="todo-header">📌 <span id="todoTargetName">目標</span> のToDo</h3>
+		
+		<div class="todo-class-selector" style="margin-bottom: 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--notion-text-muted);">
+			<span>🏷️ 目標の分類:</span>
+			<select id="todoClassSelect" style="background: rgba(255,255,255,0.05); color: var(--notion-text-default); border: 1px solid var(--notion-border); border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11.5px; font-family: inherit; outline: none; transition: border-color 0.15s ease;">
+				<option value="">未分類</option>
+				<option value="プロジェクト">プロジェクト (🔵)</option>
+				<option value="エリア">エリア (🟢)</option>
+				<option value="習慣">習慣 (🟠)</option>
+			</select>
+		</div>
+
 		<ol id="todoList" class="todo-list">
 			<!-- 動的に追加されます -->
 		</ol>
@@ -1229,8 +1279,23 @@ let saveTimeout = null; // オートセーブのタイマーID
 let pollInterval = null; // ポーリング用のインターバルID
 
 let currentElementMap = {}; // ポジション ➔ NotionページID のマッピング
+let currentClassificationMap = {}; // ポジション ➔ Notion上の分類(セレクト値) のマッピング
 let activeElementPageId = null; // 現在選択されているセルの Notion ページID
 let activeElementText = ""; // 現在選択されているセルのテキスト
+
+function getClassificationClass(cls) {
+	if (cls === 'プロジェクト') return 'project';
+	if (cls === 'エリア') return 'area';
+	if (cls === '習慣') return 'habit';
+	return '';
+}
+
+function getClassificationLabel(cls) {
+	if (cls === 'プロジェクト') return 'P';
+	if (cls === 'エリア') return 'A';
+	if (cls === '習慣') return 'H';
+	return '';
+}
 
 const grid = document.getElementById('grid');
 
@@ -1325,6 +1390,7 @@ async function pollNotion() {
 		if (r.ok) {
 			const res = await r.json();
 			currentElementMap = res.elementMap || {};
+			currentClassificationMap = res.classificationMap || {};
 			const chart = res.chart;
 			if (chart && chart.state) {
 				const localStateStr = JSON.stringify(state);
@@ -1557,6 +1623,31 @@ function render(){
 				openTodoModalForCell(kind, b, i, cell);
 			});
 			
+			// 目標の分類に基づいたビジュアル表現のアタッチ
+			let key = "";
+			if (kind === 'big') {
+				key = "中央:中央";
+			} else if (kind === 'mid') {
+				const pos = (b === 4) ? POS[i] : POS[b];
+				key = `${pos}:中央`;
+			} else {
+				const parentPos = POS[b];
+				const subPos = POS[i];
+				key = `${parentPos}:${subPos}`;
+			}
+
+			const classification = currentClassificationMap[key];
+			if (classification) {
+				const classBar = document.createElement('div');
+				classBar.className = `class-bar ${getClassificationClass(classification)}`;
+				wrapper.appendChild(classBar);
+
+				const classBadge = document.createElement('div');
+				classBadge.className = `class-badge ${getClassificationClass(classification)}`;
+				classBadge.textContent = getClassificationLabel(classification);
+				wrapper.appendChild(classBadge);
+			}
+
 			wrapper.appendChild(cell);
 			wrapper.appendChild(todoBtn);
 			mblock.appendChild(wrapper);
@@ -1590,6 +1681,21 @@ function openTodoModalForCell(kind, b, i, cell) {
 	
 	if (todoOverlay) {
 		todoOverlay.classList.add('active');
+	}
+
+	const todoClassSelect = document.getElementById('todoClassSelect');
+	if (todoClassSelect) {
+		todoClassSelect.value = currentClassificationMap[key] || "";
+		todoClassSelect.onchange = () => {
+			const val = todoClassSelect.value;
+			if (val) {
+				currentClassificationMap[key] = val;
+			} else {
+				delete currentClassificationMap[key];
+			}
+			render(); // 画面を更新してカラーバーやバッジを即時反映
+			triggerAutosave();
+		};
 	}
 	
 	if (elementPageId) {
@@ -1672,13 +1778,38 @@ if (statusSelectEl) {
 
 function buildPayload(){
 	const elements = [];
-	elements.push({ 内容: state.bigGoal, 種別: '大目標', ポジション: '中央', 親: null, parentPos: null });
+	
+	const rootKey = "中央:中央";
+	elements.push({ 
+		内容: state.bigGoal, 
+		種別: '大目標', 
+		ポジション: '中央', 
+		親: null, 
+		parentPos: null,
+		"分類": currentClassificationMap[rootKey] || null
+	});
 	
 	state.themes.forEach(th => {
-		elements.push({ 内容: th.name, 種別: '中目標', ポジション: th.pos, 親: state.bigGoal, parentPos: '中央' });
+		const midKey = `${th.pos}:中央`;
+		elements.push({ 
+			内容: th.name, 
+			種別: '中目標', 
+			ポジション: th.pos, 
+			親: state.bigGoal, 
+			parentPos: '中央',
+			"分類": currentClassificationMap[midKey] || null
+		});
 		POS.forEach(p => {
 			if (p === '中央') return;
-			elements.push({ 内容: th.subs[p] || '', 種別: '小目標', ポジション: p, 親: th.name, parentPos: th.pos });
+			const subKey = `${th.pos}:${p}`;
+			elements.push({ 
+				内容: th.subs[p] || '', 
+				種別: '小目標', 
+				ポジション: p, 
+				親: th.name, 
+				parentPos: th.pos,
+				"分類": currentClassificationMap[subKey] || null
+			});
 		});
 	});
 
@@ -1829,6 +1960,7 @@ if (btnLoadEl) {
 			if (r.ok) {
 				const res = await r.json();
 				currentElementMap = res.elementMap || {};
+				currentClassificationMap = res.classificationMap || {};
 				const chart = res.chart;
 				if (chart && chart.state) {
 					state = chart.state;

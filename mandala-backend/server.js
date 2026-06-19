@@ -11,13 +11,15 @@ import {
   extractTitle,
   extractRichText,
   extractStatus,
+  extractSelect,
   createRootElement,
   importChildrenOnly,
   fetchExistingChartElements,
   smartUpdateElements,
   title,
   richText,
-  status
+  status,
+  ensureClassificationProperty
 } from "./notionService.js";
 
 dotenv.config();
@@ -74,6 +76,8 @@ app.get("/mandala", async (req, res) => {
       return res.status(400).json({ error: "MANDALA_ELEMENT_DB_ID が設定されていません" });
     }
 
+    await ensureClassificationProperty(req.notion, elementDbId);
+
     const response = await req.notion.databases.query({
       database_id: elementDbId,
       filter: {
@@ -127,7 +131,13 @@ app.get("/mandala/:pageId", async (req, res) => {
 
     const elementDbId = req.query.dataSourceElement || MANDALA_ELEMENT_DB_ID;
     const elementMap = {};
+    const classificationMap = {};
     elementMap["中央:中央"] = pageId;
+    classificationMap["中央:中央"] = extractSelect(page.properties["分類"]);
+
+    if (elementDbId) {
+      await ensureClassificationProperty(req.notion, elementDbId);
+    }
 
     // Notion側の個別レコードの変更を盤面JSONデータにマージする（真の双方向同期）
     if (boardState && elementDbId) {
@@ -143,6 +153,7 @@ app.get("/mandala/:pageId", async (req, res) => {
         const pos = pPage.properties["ポジション"]?.select?.name;
         if (pos) {
           elementMap[`${pos}:中央`] = pPage.id;
+          classificationMap[`${pos}:中央`] = extractSelect(pPage.properties["分類"]);
           midMap.set(pos, {
             id: pPage.id,
             content: extractTitle(pPage.properties["内容"])
@@ -170,6 +181,7 @@ app.get("/mandala/:pageId", async (req, res) => {
         
         if (pos && parentPos) {
           elementMap[`${parentPos}:${pos}`] = sPage.id;
+          classificationMap[`${parentPos}:${pos}`] = extractSelect(sPage.properties["分類"]);
           const content = extractTitle(sPage.properties["内容"]);
           // JSONの小目標名を同期
           const th = boardState.themes.find(t => t.pos === parentPos);
@@ -189,7 +201,8 @@ app.get("/mandala/:pageId", async (req, res) => {
         status: extractStatus(props["ステータス"]),
         state: boardState,
       },
-      elementMap
+      elementMap,
+      classificationMap
     });
   } catch (err) {
     console.error("❌ get error:", err.body || err.message);
@@ -212,6 +225,8 @@ app.post("/mandala", async (req, res) => {
     if (!elementDbId) {
       return res.status(400).json({ error: "MANDALA_ELEMENT_DB_ID が設定されていません" });
     }
+
+    await ensureClassificationProperty(req.notion, elementDbId);
 
     const { チャート名, 大目標, 盤面JSON } = payload.chart;
 
@@ -266,6 +281,8 @@ app.patch("/mandala/:pageId", async (req, res) => {
     if (!elementDbId) {
       return res.status(400).json({ error: "MANDALA_ELEMENT_DB_ID が設定されていません" });
     }
+
+    await ensureClassificationProperty(req.notion, elementDbId);
 
     const { チャート名, 大目標, 盤面JSON } = payload.chart;
 

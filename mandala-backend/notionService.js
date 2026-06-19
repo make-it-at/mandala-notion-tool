@@ -42,6 +42,10 @@ export const extractStatus = (property) => {
   return property && property.status ? property.status.name : null;
 };
 
+export const extractSelect = (property) => {
+  return property && property.select ? property.select.name : null;
+};
+
 // --- マンダラ要素（個別レコード）登録ロジック ------------------------------
 
 /**
@@ -66,7 +70,7 @@ export async function createRootElement(notionClient, { 内容, 種別, ポジ�
 /**
  * 中目標・小目標の個別レコードを作成する
  */
-export async function createElement(notionClient, { 内容, 種別, ポジション, parentId }, elementDbId) {
+export async function createElement(notionClient, { 内容, 種別, ポジション, parentId, 分類 }, elementDbId) {
   if (!内容) return null; // 空の内容は登録しない
 
   const properties = {
@@ -74,6 +78,7 @@ export async function createElement(notionClient, { 内容, 種別, ポジショ
     "種別": select(種別),
     "ポジション": select(ポジション),
     "親要素": relation(parentId ? [parentId] : []),
+    "分類": select(分類),
   };
   const res = await notionClient.pages.create({ parent: { database_id: elementDbId }, properties });
   return res.id;
@@ -91,7 +96,7 @@ export async function importChildrenOnly(notionClient, rootId, bigGoalText, rawE
   // 1) 中目標の作成（親＝大目標ID）
   for (const el of byKind("中目標")) {
     const parentId = nameToId.get(el["親"]) || null;
-    const id = await createElement(notionClient, { ...el, parentId }, elementDbId);
+    const id = await createElement(notionClient, { ...el, parentId, 分類: el["分類"] }, elementDbId);
     if (id) {
       nameToId.set(el["内容"], id);
       count++;
@@ -102,7 +107,7 @@ export async function importChildrenOnly(notionClient, rootId, bigGoalText, rawE
   // 2) 小目標の作成（親＝中目標のID）
   for (const el of byKind("小目標")) {
     const parentId = nameToId.get(el["親"]) || null;
-    const id = await createElement(notionClient, { ...el, parentId }, elementDbId);
+    const id = await createElement(notionClient, { ...el, parentId, 分類: el["分類"] }, elementDbId);
     if (id) {
       count++;
     }
@@ -216,7 +221,8 @@ export async function smartUpdateElements(notionClient, rootId, rawElements, ele
     if (pos) {
       midMap.set(pos, {
         id: page.id,
-        content: extractTitle(page.properties["内容"])
+        content: extractTitle(page.properties["内容"]),
+        classification: extractSelect(page.properties["分類"])
       });
     }
   });
@@ -239,7 +245,8 @@ export async function smartUpdateElements(notionClient, rootId, rawElements, ele
       subMap.set(key, {
         id: page.id,
         content: extractTitle(page.properties["内容"]),
-        parentId: parentId
+        parentId: parentId,
+        classification: extractSelect(page.properties["分類"])
       });
     }
   });
@@ -258,12 +265,13 @@ export async function smartUpdateElements(notionClient, rootId, rawElements, ele
     
     if (existing) {
       midPosToNewId.set(pos, existing.id);
-      // 内容に変更がある場合のみ更新
-      if (existing.content !== el["内容"]) {
+      // 内容または分類に変更がある場合のみ更新
+      if (existing.content !== el["内容"] || existing.classification !== el["分類"]) {
         await notionClient.pages.update({
           page_id: existing.id,
           properties: {
-            "内容": title(el["内容"])
+            "内容": title(el["内容"]),
+            "分類": select(el["分類"])
           }
         });
         updatedCount++;
@@ -275,7 +283,8 @@ export async function smartUpdateElements(notionClient, rootId, rawElements, ele
         内容: el["内容"],
         種別: "中目標",
         ポジション: pos,
-        parentId: rootId
+        parentId: rootId,
+        分類: el["分類"]
       }, elementDbId);
       if (newId) {
         midPosToNewId.set(pos, newId);
@@ -298,10 +307,11 @@ export async function smartUpdateElements(notionClient, rootId, rawElements, ele
     const parentId = midPosToNewId.get(parentPos) || null;
     
     if (existing) {
-      // 内容に変更がある場合のみ更新
-      if (existing.content !== el["内容"] || existing.parentId !== parentId) {
+      // 内容、親関係、または分類に変更がある場合のみ更新
+      if (existing.content !== el["内容"] || existing.parentId !== parentId || existing.classification !== el["分類"]) {
         const props = {
-          "内容": title(el["内容"])
+          "内容": title(el["内容"]),
+          "分類": select(el["分類"])
         };
         if (existing.parentId !== parentId && parentId) {
           props["親要素"] = relation([parentId]);
@@ -320,7 +330,8 @@ export async function smartUpdateElements(notionClient, rootId, rawElements, ele
           内容: el["内容"],
           種別: "小目標",
           ポジション: pos,
-          parentId: parentId
+          parentId: parentId,
+          分類: el["分類"]
         }, elementDbId);
         createdCount++;
         await sleep(120);
@@ -355,4 +366,35 @@ export async function smartUpdateElements(notionClient, rootId, rawElements, ele
 
   console.log(`✅ [SmartSync] Done. Updated: ${updatedCount}, Created: ${createdCount}, Deleted: ${deletedCount}`);
   return { updatedCount, createdCount, deletedCount };
+}
+
+/**
+ * 要素データベースに「分類」プロパティ（セレクト型）が存在するか確認し、なければ自動追加します。
+ */
+export async function ensureClassificationProperty(notionClient, elementDbId) {
+  try {
+    const db = await notionClient.databases.retrieve({ database_id: elementDbId });
+    if (db.properties["分類"]) {
+      return; // 既に存在する場合は何もしない
+    }
+
+    console.log(`📡 Adding '分類' (select) property to element database: ${elementDbId}`);
+    await notionClient.databases.update({
+      database_id: elementDbId,
+      properties: {
+        "分類": {
+          select: {
+            options: [
+              { name: "プロジェクト", color: "blue" },
+              { name: "エリア", color: "green" },
+              { name: "習慣", color: "orange" }
+            ]
+          }
+        }
+      }
+    });
+    console.log(`✅ Successfully added '分類' property.`);
+  } catch (err) {
+    console.error("⚠️ Failed to ensure '分類' property in database:", err.message);
+  }
 }
