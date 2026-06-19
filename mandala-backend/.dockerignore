@@ -7,4 +7,4 @@ Dockerfile
 .dockerignore
 CHANGELOG.md
 README.md
-mandala-tool.html
+# mandala-tool.html is required for the build, so we do not ignore it.

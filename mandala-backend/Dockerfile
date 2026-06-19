@@ -8,10 +8,10 @@ WORKDIR /usr/src/app
 COPY package*.json ./
 
 # 本番環境用の依存関係のみインストール
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 # アプリケーションのソースをコピーする
-COPY server.js index.html ./
+COPY server.js notionService.js taskQueue.js mandala-tool.html ./
 
 # アプリケーションがリッスンするポート
 EXPOSE 8787

@@ -874,7 +874,7 @@ textarea#jsonout {
 	<aside class="sidebar">
 		<div>
 			<h1 style="font-family: 'Outfit', sans-serif; font-size: 22px; display: flex; align-items: baseline; gap: 8px;">
-				Mandala Notion <span style="font-size: 11px; font-weight: normal; color: var(--notion-text-faint); font-family: 'Inter', sans-serif;">v2.0.3</span>
+				Mandala Notion <span style="font-size: 11px; font-weight: normal; color: var(--notion-text-faint); font-family: 'Inter', sans-serif;">v2.1.0</span>
 			</h1>
 			<p class="subtitle">マンダラチャート × Notion 連携</p>
 		</div>
@@ -904,6 +904,10 @@ textarea#jsonout {
 			<div class="field-group">
 				<label for="notionToken">Notion統合トークン (APIキー)</label>
 				<input id="notionToken" type="password" placeholder="secret_...">
+				<label style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; margin-top: 6px; text-transform: none; font-weight: normal; cursor: pointer; color: var(--notion-text-soft);">
+					<input id="sessionOnly" type="checkbox" style="cursor: pointer; width: auto; margin: 0;">
+					ブラウザを閉じたらキーを消去する（セッション限り保存）
+				</label>
 			</div>
 			<div class="field-group">
 				<label for="dsElem">Notion要素DB ID (任意)</label>
@@ -1031,7 +1035,7 @@ textarea#jsonout {
 		</section>
 		
 		<footer class="notion-footer">
-			Mandala × Notion 連携ツール v2.0.3 — 1DB JSONモデル版 / 生成: J.A.R.V.I.S.
+			Mandala × Notion 連携ツール v2.1.0 — 1DB JSONモデル版 / 生成: J.A.R.V.I.S.
 		</footer>
 		
 	</main>
@@ -2340,9 +2344,19 @@ function loadSettings() {
 	} else {
 		document.getElementById('endpoint').value = window.location.origin + "/mandala";
 	}
-	if (localStorage.getItem('mandala_notionToken')) {
-		document.getElementById('notionToken').value = localStorage.getItem('mandala_notionToken');
+
+	const sessionOnly = localStorage.getItem('mandala_sessionOnly') === 'true';
+	const sessionOnlyCheckbox = document.getElementById('sessionOnly');
+	if (sessionOnlyCheckbox) {
+		sessionOnlyCheckbox.checked = sessionOnly;
 	}
+
+	if (sessionOnly) {
+		document.getElementById('notionToken').value = sessionStorage.getItem('mandala_notionToken') || '';
+	} else {
+		document.getElementById('notionToken').value = localStorage.getItem('mandala_notionToken') || '';
+	}
+
 	if (localStorage.getItem('mandala_dsElem')) {
 		document.getElementById('dsElem').value = localStorage.getItem('mandala_dsElem');
 	}
@@ -2362,7 +2376,19 @@ function loadSettings() {
 
 function saveSettings() {
 	localStorage.setItem('mandala_endpoint', document.getElementById('endpoint').value.trim());
-	localStorage.setItem('mandala_notionToken', document.getElementById('notionToken').value.trim());
+
+	const sessionOnly = document.getElementById('sessionOnly') ? document.getElementById('sessionOnly').checked : false;
+	localStorage.setItem('mandala_sessionOnly', sessionOnly ? 'true' : 'false');
+
+	const token = document.getElementById('notionToken').value.trim();
+	if (sessionOnly) {
+		sessionStorage.setItem('mandala_notionToken', token);
+		localStorage.removeItem('mandala_notionToken');
+	} else {
+		localStorage.setItem('mandala_notionToken', token);
+		sessionStorage.removeItem('mandala_notionToken');
+	}
+
 	localStorage.setItem('mandala_dsElem', document.getElementById('dsElem').value.trim());
 	localStorage.setItem('mandala_dsTask', document.getElementById('dsTask').value.trim());
 	localStorage.setItem('mandala_propTaskRel', document.getElementById('propTaskRel').value.trim());
@@ -2371,11 +2397,12 @@ function saveSettings() {
 }
 
 // 設定変更時リスナー登録
-const settingInputs = ['endpoint', 'notionToken', 'dsElem', 'dsTask', 'propTaskRel', 'propTaskTitle', 'propTaskOrder'];
+const settingInputs = ['endpoint', 'notionToken', 'sessionOnly', 'dsElem', 'dsTask', 'propTaskRel', 'propTaskTitle', 'propTaskOrder'];
 settingInputs.forEach(id => {
 	const el = document.getElementById(id);
 	if (el) {
-		el.addEventListener('input', saveSettings);
+		const eventType = el.type === 'checkbox' ? 'change' : 'input';
+		el.addEventListener(eventType, saveSettings);
 	}
 });
 
