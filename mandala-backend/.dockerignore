@@ -1,0 +1,10 @@
+node_modules
+npm-debug.log
+.git
+.env
+.DS_Store
+Dockerfile
+.dockerignore
+CHANGELOG.md
+README.md
+mandala-tool.html

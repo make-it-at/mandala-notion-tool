@@ -1,0 +1,17 @@
+{
+  "name": "mandala-notion-backend",
+  "version": "1.3.0",
+  "description": "マンダラチャート入力UIから受けた payload を Notion API で階層型DBに書き込む中継サーバ",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@notionhq/client": "^2.2.15",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}

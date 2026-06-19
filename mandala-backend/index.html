@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>マンダラチャート入力ツール × Notion</title>
+<!-- Google Fontsの導入 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+	color-scheme: light dark;
+	--notion-bg: #ffffff;
+	--notion-bg-soft: #f9f9f8;
+	--notion-surface: #ffffff;
+	--notion-surface-hover: #f6f5f4;
+	--notion-text: #191918;
+	--notion-text-soft: rgba(0, 0, 0, 0.6);
+	--notion-text-faint: rgba(0, 0, 0, 0.35);
+	--notion-border: rgba(0, 0, 0, 0.08);
+	--notion-border-soft: rgba(0, 0, 0, 0.04);
+	--notion-shadow:
+		0px 4px 20px rgba(0, 0, 0, 0.05), 0px 1px 3px rgba(0, 0, 0, 0.03);
+	--notion-blue: #2783de;
+	--notion-blue-hover: #1b6ec2;
+	--notion-orange: #d5803b;
+	--notion-red: #e56458;
+	--notion-blue-bg: #f3f9fd;
+	--notion-yellow-bg: #fcfaef;
+	--notion-orange-bg: #fcf7f4;
+	--notion-green-bg: #f6f9f7;
+	--notion-red-bg: #fdf6f6;
+	--notion-gray-bg: #f9f8f7;
+	--notion-radius: 12px;
+	--notion-page-width: 1040px;
+	
+	/* マンダラチャート配色 */
+	--notion-chart-1: #5e9fe8;
+	--notion-chart-2: #eac26b;
+	--notion-chart-3: #72bc8f;
+	--notion-chart-4: #bf8eda;
+	--notion-chart-5: #de9255;
+	--notion-chart-6: #df84a8;
+	--notion-chart-7: #4fb9c9;
+	--notion-chart-8: #e97366;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--notion-bg: #121212;
+		--notion-bg-soft: #1e1e1e;
+		--notion-surface: #1e1e1e;
+		--notion-surface-hover: #2d2d2d;
+		--notion-text: #e3e3e3;
+		--notion-text-soft: rgba(255, 255, 255, 0.6);
+		--notion-text-faint: rgba(255, 255, 255, 0.35);
+		--notion-border: rgba(255, 255, 255, 0.12);
+		--notion-border-soft: rgba(255, 255, 255, 0.06);
+		--notion-shadow:
+			0px 6px 24px rgba(0, 0, 0, 0.3), 0px 2px 6px rgba(0, 0, 0, 0.15);
+		--notion-blue: #5e9fe8;
+		--notion-blue-hover: #7eb3f0;
+		--notion-orange: #de9255;
+		--notion-red: #e97366;
+		--notion-blue-bg: rgba(41, 139, 253, 0.08);
+		--notion-yellow-bg: rgba(203, 145, 47, 0.1);
+		--notion-orange-bg: rgba(246, 126, 35, 0.1);
+		--notion-green-bg: rgba(42, 157, 118, 0.1);
+		--notion-red-bg: rgba(246, 73, 50, 0.1);
+		--notion-gray-bg: #2d2d2d;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+html {
+	scroll-behavior: smooth;
+}
+body {
+	margin: 0;
+	background: var(--notion-bg);
+	color: var(--notion-text);
+	font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+	font-size: 15px;
+	line-height: 1.6;
+	transition: background 200ms ease, color 200ms ease;
+}
+
+/* -- Premium UI Layout -------------------------------------- */
+.app-container {
+	display: grid;
+	grid-template-columns: 320px 1fr;
+	min-height: 100vh;
+	transition: grid-template-columns 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.app-container.sidebar-collapsed {
+	grid-template-columns: 0px 1fr;
+}
+
+@media (max-width: 960px) {
+	.app-container {
+		grid-template-columns: 1fr;
+	}
+	.app-container.sidebar-collapsed {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* Sidebar Styling */
+.sidebar {
+	background: var(--notion-bg-soft);
+	border-right: 1px solid var(--notion-border);
+	padding: 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+	overflow-y: auto;
+	transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200ms ease, padding 250ms ease;
+	transform-origin: left;
+}
+
+.app-container.sidebar-collapsed .sidebar {
+	transform: translateX(-320px);
+	opacity: 0;
+	padding: 24px 0;
+	pointer-events: none;
+	border-right: none;
+}
+
+.main-content {
+	padding: 40px;
+	overflow-y: auto;
+	max-width: 1100px;
+}
+
+@media (max-width: 600px) {
+	.main-content {
+		padding: 20px;
+	}
+}
+
+/* Elements Styling */
+h1 {
+	font-family: 'Outfit', sans-serif;
+	font-size: 28px;
+	font-weight: 700;
+	margin: 0 0 8px 0;
+	letter-spacing: -0.02em;
+}
+
+.subtitle {
+	color: var(--notion-text-soft);
+	font-size: 14px;
+	margin: 0 0 24px 0;
+}
+
+.panel-card {
+	background: var(--notion-surface);
+	border: 1px solid var(--notion-border);
+	border-radius: var(--notion-radius);
+	padding: 20px;
+	box-shadow: var(--notion-shadow);
+	margin-bottom: 20px;
+}
+
+.panel-title {
+	font-size: 14px;
+	font-weight: 600;
+	margin-top: 0;
+	margin-bottom: 16px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	border-bottom: 1px solid var(--notion-border-soft);
+	padding-bottom: 8px;
+}
+
+/* Form inputs */
+.field-group {
+	margin-bottom: 16px;
+}
+.field-group:last-child {
+	margin-bottom: 0;
+}
+
+label {
+	display: block;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--notion-text-soft);
+	margin-bottom: 6px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+input[type="text"],
+select,
+textarea {
+	width: 100%;
+	font-family: inherit;
+	font-size: 14px;
+	color: var(--notion-text);
+	background: var(--notion-bg);
+	border: 1px solid var(--notion-border);
+	border-radius: 8px;
+	padding: 10px 12px;
+	transition: border-color 150ms, box-shadow 150ms;
+}
+
+input[type="text"]:focus,
+select:focus,
+textarea:focus {
+	outline: none;
+	border-color: var(--notion-blue);
+	box-shadow: 0 0 0 3px rgba(39, 131, 222, 0.15);
+}
+
+select {
+	appearance: none;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' fill='none' stroke='%23999' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 12px center;
+	padding-right: 32px;
+}
+
+/* Buttons */
+button,
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 10px 16px;
+	font-size: 14px;
+	font-weight: 500;
+	border-radius: 8px;
+	border: 1px solid var(--notion-border);
+	background: var(--notion-surface);
+	color: var(--notion-text);
+	cursor: pointer;
+	transition: all 150ms;
+	font-family: inherit;
+}
+
+button:hover,
+.btn:hover {
+	background: var(--notion-surface-hover);
+	border-color: var(--notion-text-soft);
+}
+
+.btn-primary {
+	background: var(--notion-blue);
+	color: #ffffff;
+	border-color: transparent;
+}
+.btn-primary:hover {
+	background: var(--notion-blue-hover);
+}
+
+.btn-danger {
+	color: var(--notion-red);
+}
+.btn-danger:hover {
+	background: var(--notion-red-bg);
+	border-color: var(--notion-red);
+}
+
+.btn-full {
+	width: 100%;
+}
+
+/* Active Page Indicator Box */
+.active-chart-badge {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 12px 16px;
+	background: var(--notion-blue-bg);
+	border: 1px solid rgba(39, 131, 222, 0.2);
+	border-radius: var(--notion-radius);
+	font-size: 13px;
+	margin-bottom: 24px;
+}
+
+.active-chart-badge .info {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.active-chart-badge .id-text {
+	font-family: monospace;
+	color: var(--notion-blue);
+	font-size: 11px;
+}
+
+/* Grid & Mandala custom styling */
+.mandala-workspace {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.mandala-wrap {
+	overflow-x: auto;
+	padding: 4px;
+	background: var(--notion-bg-soft);
+	border-radius: 16px;
+	border: 1px solid var(--notion-border);
+	display: flex;
+	justify-content: center;
+}
+
+.mandala-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12px;
+	background: var(--notion-border-soft);
+	padding: 8px;
+	border-radius: 16px;
+	width: 100%;
+	max-width: 860px;
+	aspect-ratio: 1 / 1;
+	transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.mcell-wrapper {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+	z-index: 1;
+}
+
+.mcell-wrapper:hover {
+	transform: scale(1.02);
+	z-index: 10;
+}
+
+.mcell-wrapper:focus-within {
+	transform: scale(1.04);
+	z-index: 10;
+}
+
+.mcell {
+	background: var(--notion-surface);
+	border-radius: 6px;
+	padding: 6px 4px;
+	font-size: 10.5px;
+	font-weight: 500;
+	line-height: 1.25;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	word-break: break-all;
+	outline: none;
+	cursor: text;
+	border: 1px solid transparent;
+	box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	transition: all 150ms ease;
+}
+
+.mcell:focus {
+	box-shadow: 0 0 0 2px var(--notion-blue);
+	border-color: var(--notion-blue);
+	background: var(--notion-bg);
+}
+
+.mcell[data-kind="big"] {
+	font-weight: 700;
+	font-size: 12.5px;
+	color: #7a5a00;
+	background: var(--notion-chart-2);
+	border: 1px solid rgba(0,0,0,0.05);
+}
+
+.mcell[data-kind="mid"] {
+	font-weight: 600;
+	color: #ffffff;
+	text-shadow: 0 1px 1px rgba(0,0,0,0.15);
+}
+
+.mcell[data-kind="mid"][data-empty="true"] {
+	color: rgba(255, 255, 255, 0.6);
+}
+
+.mcell[data-kind="small"][data-empty="true"] {
+	color: var(--notion-text-faint);
+}
+
+.mblock {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	grid-template-rows: repeat(3, 1fr);
+	aspect-ratio: 1 / 1;
+	gap: 4px;
+	background: rgba(0, 0, 0, 0.02);
+	padding: 6px;
+	border-radius: 10px;
+	border: 1px solid var(--notion-border-soft);
+	transition: all 250ms ease;
+	cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+	.mblock {
+		background: rgba(255, 255, 255, 0.02);
+	}
+}
+
+.mblock:hover:not(.zoomed) {
+	background: rgba(0, 0, 0, 0.04);
+	border-color: var(--notion-border);
+}
+
+@media (prefers-color-scheme: dark) {
+	.mblock:hover:not(.zoomed) {
+		background: rgba(255, 255, 255, 0.04);
+	}
+}
+
+/* フォーカス連動ハイライト */
+.mblock.highlight-active {
+	border-color: var(--notion-blue);
+	background: var(--notion-blue-bg) !important;
+	box-shadow: 0 0 10px rgba(39, 131, 222, 0.15);
+}
+
+.mcell.highlight-target {
+	box-shadow: 0 0 0 2px var(--notion-blue);
+	border-color: var(--notion-blue);
+}
+
+/* ズーム（フォーカス）モード */
+.mandala-grid.zoom-active {
+	grid-template-columns: 1fr;
+	gap: 0;
+	aspect-ratio: auto;
+	max-width: 540px;
+	margin: 0 auto;
+}
+
+.mandala-grid.zoom-active .mblock:not(.zoomed) {
+	display: none !important;
+}
+
+.mandala-grid.zoom-active .mblock.zoomed {
+	width: 100%;
+	aspect-ratio: 1 / 1;
+	padding: 16px;
+	background: var(--notion-bg-soft);
+	border: 2px solid var(--notion-blue);
+	border-radius: 14px;
+	box-shadow: var(--notion-shadow);
+	cursor: default;
+}
+
+.mandala-grid.zoom-active .mblock.zoomed .mcell {
+	min-height: 0;
+	font-size: 14px;
+	padding: 12px;
+	border-radius: 8px;
+}
+
+.mandala-grid.zoom-active .mblock.zoomed .mcell[data-kind="big"] {
+	font-size: 16px;
+}
+
+/* ブロック選択タブ */
+.block-selector-tabs {
+	display: flex;
+	gap: 6px;
+	margin-bottom: 20px;
+	flex-wrap: wrap;
+	justify-content: center;
+	padding: 4px;
+	background: var(--notion-bg-soft);
+	border-radius: 10px;
+	border: 1px solid var(--notion-border-soft);
+}
+
+.block-selector-tabs .tab-btn {
+	padding: 6px 12px;
+	font-size: 13px;
+	border-radius: 6px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--notion-text-soft);
+	cursor: pointer;
+	transition: all 150ms;
+	font-family: inherit;
+	font-weight: 500;
+}
+
+.block-selector-tabs .tab-btn:hover:not(.active) {
+	background: var(--notion-surface-hover);
+	color: var(--notion-text);
+}
+
+.block-selector-tabs .tab-btn.active {
+	background: var(--notion-blue);
+	color: #ffffff;
+	font-weight: 600;
+	box-shadow: 0 2px 4px rgba(39, 131, 222, 0.2);
+}
+
+/* セル内ToDoボタン */
+.btn-cell-todo {
+	position: absolute;
+	top: 4px;
+	right: 4px;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	background: var(--notion-surface);
+	border: 1px solid var(--notion-border);
+	box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 11px;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 150ms, transform 150ms, background-color 150ms;
+	z-index: 5;
+	padding: 0;
+	line-height: 1;
+}
+
+.mcell-wrapper:hover .btn-cell-todo,
+.mcell-wrapper:focus-within .btn-cell-todo {
+	opacity: 1;
+}
+
+.btn-cell-todo:hover {
+	transform: scale(1.15);
+	background: var(--notion-surface-hover);
+	border-color: var(--notion-text-soft);
+}
+
+/* ToDo ポップアップ（モーダル）スタイル */
+.todo-overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100vw;
+	height: 100vh;
+	background: rgba(0, 0, 0, 0.4);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 250ms ease;
+}
+
+.todo-overlay.active {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.todo-panel {
+	width: 90%;
+	max-width: 440px;
+	background: var(--notion-surface);
+	border: 1px solid var(--notion-border);
+	border-radius: 16px;
+	padding: 24px;
+	box-shadow: 
+		0px 20px 50px rgba(0, 0, 0, 0.15), 
+		0px 4px 12px rgba(0, 0, 0, 0.05);
+	transform: scale(0.9) translateY(20px);
+	opacity: 0;
+	transition: all 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	position: relative;
+}
+
+.todo-overlay.active .todo-panel {
+	transform: scale(1) translateY(0);
+	opacity: 1;
+}
+
+.btn-close-todo {
+	position: absolute;
+	top: 16px;
+	right: 16px;
+	background: transparent;
+	border: none;
+	font-size: 24px;
+	color: var(--notion-text-faint);
+	cursor: pointer;
+	line-height: 1;
+	padding: 4px;
+	border-radius: 50%;
+	width: 32px;
+	height: 32px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transition: all 150ms;
+}
+
+.btn-close-todo:hover {
+	background: var(--notion-surface-hover);
+	color: var(--notion-text);
+}
+
+.todo-header {
+	font-size: 15px;
+	font-weight: 700;
+	margin-top: 0;
+	margin-bottom: 20px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--notion-border-soft);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--notion-text);
+	padding-right: 32px; /* 閉じるボタンと重ならないように */
+}
+
+.todo-list {
+	list-style: none;
+	padding: 0;
+	margin: 0 0 20px 0;
+	max-height: 280px;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	counter-reset: todo-counter;
+}
+
+.todo-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: var(--notion-bg-soft);
+	border: 1px solid var(--notion-border-soft);
+	font-size: 13.5px;
+	transition: all 150ms;
+	cursor: grab;
+	user-select: none;
+	counter-increment: todo-counter;
+}
+
+.todo-item::before {
+	content: counter(todo-counter) ".";
+	font-weight: 600;
+	margin-right: 8px;
+	color: var(--notion-text-soft);
+	min-width: 18px;
+	text-align: right;
+}
+
+.todo-item.dragging {
+	opacity: 0.4;
+	border: 1px dashed var(--notion-blue) !important;
+	background: var(--notion-surface-hover);
+}
+
+.todo-item.over {
+	border-top: 2px solid var(--notion-blue) !important;
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+}
+
+.todo-item:hover {
+	border-color: var(--notion-border);
+}
+
+.drag-handle {
+	color: var(--notion-text-faint);
+	margin-right: 8px;
+	cursor: grab;
+	user-select: none;
+	font-family: monospace;
+	font-weight: bold;
+}
+
+.drag-handle:hover {
+	color: var(--notion-text-soft);
+}
+
+.todo-item-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	cursor: pointer;
+	flex: 1;
+	user-select: none;
+}
+
+.todo-item-label.completed {
+	text-decoration: line-through;
+	color: var(--notion-text-faint);
+}
+
+.todo-item-checkbox {
+	width: 16px;
+	height: 16px;
+	cursor: pointer;
+}
+
+.btn-delete-task {
+	background: transparent;
+	border: none;
+	color: var(--notion-text-faint);
+	cursor: pointer;
+	padding: 2px 6px;
+	border-radius: 4px;
+	font-size: 12px;
+	transition: all 150ms;
+}
+
+.btn-delete-task:hover {
+	color: var(--notion-red);
+	background: var(--notion-red-bg);
+}
+
+.todo-empty {
+	color: var(--notion-text-soft);
+	font-size: 13px;
+	text-align: center;
+	padding: 24px 0;
+}
+
+.todo-add-form {
+	display: flex;
+	gap: 8px;
+}
+
+.todo-add-input {
+	flex: 1;
+	font-size: 13px;
+	padding: 8px 12px;
+}
+
+.mandala-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin: 8px 0;
+	font-size: 13px;
+	color: var(--notion-text-soft);
+	justify-content: center;
+}
+.mandala-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.swatch {
+	width: 12px;
+	height: 12px;
+	border-radius: 3px;
+	display: inline-block;
+}
+
+/* Status messaging styling */
+.status-msg {
+	font-size: 13px;
+	padding: 10px 14px;
+	border-radius: 8px;
+	margin-top: 12px;
+	min-height: 40px;
+	display: flex;
+	align-items: center;
+	background: var(--notion-bg-soft);
+	border: 1px solid var(--notion-border-soft);
+}
+
+textarea#jsonout {
+	width: 100%;
+	min-height: 180px;
+	font-family: ui-monospace, Menlo, monospace;
+	font-size: 12px;
+	white-space: pre;
+	display: none;
+	margin-top: 12px;
+	background: var(--notion-bg-soft);
+}
+
+.notion-callout {
+	display: flex;
+	gap: 12px;
+	margin: 16px 0;
+	padding: 14px 16px;
+	border-radius: var(--notion-radius);
+	background: var(--notion-yellow-bg);
+	border: 1px solid var(--notion-border-soft);
+	font-size: 13px;
+}
+
+.notion-callout strong {
+	display: block;
+	margin-bottom: 4px;
+}
+
+.notion-callout p {
+	margin: 0;
+	color: var(--notion-text-soft);
+}
+
+.notion-footer {
+	margin-top: 40px;
+	text-align: center;
+	color: var(--notion-text-faint);
+	font-size: 12px;
+}
+.btn-sidebar-toggle {
+	background: transparent;
+	border: 1px solid var(--notion-border);
+	color: var(--notion-text-soft);
+	cursor: pointer;
+	padding: 6px 12px;
+	border-radius: 6px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 500;
+	transition: all 150ms;
+	margin-bottom: 20px;
+}
+.btn-sidebar-toggle:hover {
+	background: var(--notion-surface-hover);
+	color: var(--notion-text);
+	border-color: var(--notion-text-soft);
+}
+
+/* Sync Status Indicator */
+.sync-status-indicator {
+	transition: all 200ms ease;
+}
+.sync-status-indicator.sync-idle {
+	color: var(--notion-text-soft);
+	background: var(--notion-bg-soft);
+	border-color: var(--notion-border);
+}
+.sync-status-indicator.sync-dirty {
+	color: var(--notion-orange);
+	background: var(--notion-orange-bg);
+	border-color: rgba(213, 128, 59, 0.3);
+}
+.sync-status-indicator.sync-saving {
+	color: var(--notion-blue);
+	background: var(--notion-blue-bg);
+	border-color: rgba(39, 131, 222, 0.3);
+}
+.sync-status-indicator.sync-synced {
+	color: var(--notion-text-soft);
+	background: var(--notion-bg-soft);
+	border-color: var(--notion-border);
+}
+</style>
+</head>
+<body>
+<div class="app-container">
+	<!-- SIDEBAR (Notion Settings & Controls) -->
+	<aside class="sidebar">
+		<div>
+			<h1 style="font-family: 'Outfit', sans-serif; font-size: 22px; display: flex; align-items: baseline; gap: 8px;">
+				Mandala Notion <span style="font-size: 11px; font-weight: normal; color: var(--notion-text-faint); font-family: 'Inter', sans-serif;">v2.0.3</span>
+			</h1>
+			<p class="subtitle">マンダラチャート × Notion 連携</p>
+		</div>
+		
+		<!-- Notionから読み込みパネル -->
+		<div class="panel-card">
+			<h3 class="panel-title">📂 Notionから読み込み</h3>
+			<div class="field-group">
+				<label for="chartSelect">登録済みチャート</label>
+				<select id="chartSelect">
+					<option value="">-- ロード中... --</option>
+				</select>
+			</div>
+			<div class="field-group" style="display: flex; gap: 8px; margin-top: 12px;">
+				<button type="button" id="btnLoad" class="btn-primary" style="flex: 1;" disabled>読み込む</button>
+				<button type="button" id="btnRefreshList" title="一覧を更新">🔄</button>
+			</div>
+		</div>
+		
+		<!-- 保存先 & 設定パネル -->
+		<div class="panel-card">
+			<h3 class="panel-title">⚙️ 接続設定</h3>
+			<div class="field-group">
+				<label for="endpoint">中継URL</label>
+				<input id="endpoint" type="text" placeholder="http://localhost:8787/mandala" value="http://localhost:8787/mandala">
+			</div>
+			<div class="field-group">
+				<label for="notionToken">Notion統合トークン (APIキー)</label>
+				<input id="notionToken" type="password" placeholder="secret_...">
+			</div>
+			<div class="field-group">
+				<label for="dsElem">Notion要素DB ID (任意)</label>
+				<input id="dsElem" type="text" placeholder="指定なしは .env を使用">
+			</div>
+			<div class="field-group">
+				<label for="statusSelect">レコードのステータス</label>
+				<select id="statusSelect">
+					<option value="進行中" selected>進行中</option>
+					<option value="未着手">未着手</option>
+					<option value="完了">完了</option>
+				</select>
+			</div>
+			<div class="field-group">
+				<label for="dsTask">NotionタスクDB ID (任意)</label>
+				<div style="display: flex; gap: 8px;">
+					<input id="dsTask" type="text" placeholder="指定なしは .env を使用" style="flex: 1;">
+					<button type="button" id="btnCreateTaskDb" style="padding: 10px 12px; font-size: 12px; white-space: nowrap;" title="Notion上に新規タスクDBを作成">➕作成</button>
+				</div>
+			</div>
+			<div class="field-group">
+				<label for="propTaskRel">タスクDB側リレーション名</label>
+				<input id="propTaskRel" type="text" placeholder="マンダラ要素" value="マンダラ要素">
+			</div>
+			<div class="field-group">
+				<label for="propTaskTitle">タスクDB側タイトル名</label>
+				<input id="propTaskTitle" type="text" placeholder="タスク名" value="タスク名">
+			</div>
+			<div class="field-group">
+				<label for="propTaskOrder">タスクDB側順序プロパティ名</label>
+				<input id="propTaskOrder" type="text" placeholder="順序" value="順序">
+			</div>
+		</div>
+		
+		<!-- ヘルプ・フロー -->
+		<div class="notion-callout" style="background: var(--notion-blue-bg);">
+			<div>💡</div>
+			<div>
+				<strong>保存フロー</strong>
+				<p>2DBハイブリッド方式に対応。すでにNotion上にあるレコードを選択して「読み込む」と、同一レコードへの「上書き保存」になります（要素DBのレコードも自動で再構築されます）。</p>
+			</div>
+		</div>
+	</aside>
+	
+	<!-- MAIN CONTENT AREA -->
+	<main class="main-content">
+		
+		<!-- サイドバー開閉用トグルボタン & 同期ステータス -->
+		<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+			<button type="button" id="btnToggleSidebar" class="btn-sidebar-toggle" style="margin-bottom: 0;" title="Notion設定パネルの開閉">
+				<span id="toggleIcon">◀</span> Notion設定・一覧
+			</button>
+			
+			<!-- 同期ステータスインジケータ -->
+			<div id="syncStatus" class="sync-status-indicator sync-idle" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--notion-border); background: var(--notion-bg-soft);">
+				<span class="sync-icon">☁️</span>
+				<span class="sync-text">同期オフ (未保存)</span>
+			</div>
+		</div>
+		
+		<!-- 編集ステータスバッジ（Notion連携状態を表示） -->
+		<div id="activeChartBadge" class="active-chart-badge" style="display: none;">
+			<div class="info">
+				<strong style="color: var(--notion-blue);">📝 Notion 上書きモード</strong>
+				<span class="id-text" id="activeChartIdDisplay">ページID: -</span>
+			</div>
+			<button type="button" id="btnCopyId" style="font-size: 11px; padding: 4px 8px;">IDコピー</button>
+			<button type="button" id="btnClone" class="btn-danger" style="font-size: 11px; padding: 4px 8px;">新規コピー作成</button>
+		</div>
+		
+		<section style="margin-top: 0;">
+			<div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+				<div style="flex: 1; min-width: 280px;">
+					<label for="chartName" style="font-size: 11px;">チャートタイトル</label>
+					<input id="chartName" type="text" style="font-size: 20px; font-weight: 700; border: none; background: transparent; padding: 4px 0; border-bottom: 2px solid var(--notion-border-soft); border-radius: 0;" placeholder="大谷翔平 目標達成表" tabindex="1">
+				</div>
+				<div style="width: 240px;">
+					<label for="bigGoal" style="font-size: 11px;">中心の大目標</label>
+					<input id="bigGoal" type="text" style="font-weight: 600;" placeholder="ドラ1 8球団" tabindex="2">
+				</div>
+			</div>
+			
+			<div class="mandala-workspace">
+				<!-- ブロック選択タブ -->
+				<div class="block-selector-tabs">
+					<button type="button" class="tab-btn active" data-target="all">🌐 全体表示</button>
+					<button type="button" class="tab-btn" data-target="左上">左上</button>
+					<button type="button" class="tab-btn" data-target="上">上</button>
+					<button type="button" class="tab-btn" data-target="右上">右上</button>
+					<button type="button" class="tab-btn" data-target="左">左</button>
+					<button type="button" class="tab-btn" data-target="中央">中央</button>
+					<button type="button" class="tab-btn" data-target="右">右</button>
+					<button type="button" class="tab-btn" data-target="左下">左下</button>
+					<button type="button" class="tab-btn" data-target="下">下</button>
+					<button type="button" class="tab-btn" data-target="右下">右下</button>
+				</div>
+ 
+				<div class="mandala-wrap">
+					<div id="grid" class="mandala-grid"></div>
+				</div>
+				
+				<div class="mandala-legend">
+					<span><i class="swatch" style="background:var(--notion-chart-2)"></i>大目標</span>
+					<span><i class="swatch" style="background:#888"></i>中目標 ×8</span>
+					<span><i class="swatch" style="background:var(--notion-surface); border:1px solid var(--notion-border)"></i>小目標 ×64</span>
+				</div>
+				
+				<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px;">
+					<button type="button" id="btnSave" class="btn-primary" style="padding: 12px 24px; font-size: 15px;">💾 Notionに保存</button>
+					<button type="button" id="btnNew" class="btn-primary" style="background: #2eaadc; color: white; border-color: transparent; padding: 12px 24px; font-size: 15px;">✨ 新規作成 (クリア)</button>
+				</div>
+				
+				<div id="status" class="status-msg">💡 準備完了です。</div>
+				
+				<details style="margin-top: 16px; background: var(--notion-bg-soft); border: 1px solid var(--notion-border); border-radius: var(--notion-radius); padding: 16px;">
+					<summary style="font-size: 13px; font-weight: 600; color: var(--notion-text-soft); cursor: pointer; user-select: none; outline: none;">🛠️ 開発者向けツール・JSONデータ</summary>
+					<div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+						<button type="button" id="btnJson">JSONを表示</button>
+						<button type="button" id="btnCopy">JSONをコピー</button>
+						<button type="button" id="btnReset" class="btn-danger">サンプルに戻す</button>
+					</div>
+					<textarea id="jsonout" spellcheck="false" readonly style="width: 100%; min-height: 180px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; white-space: pre; display: block; margin-top: 12px; background: var(--notion-bg); border: 1px solid var(--notion-border); border-radius: 8px; padding: 10px;"></textarea>
+				</details>
+			</div>
+		</section>
+		
+		<footer class="notion-footer">
+			Mandala × Notion 連携ツール v2.0.3 — 1DB JSONモデル版 / 生成: J.A.R.V.I.S.
+		</footer>
+		
+	</main>
+</div>
+
+<!-- ToDo モーダルポップアップ -->
+<div id="todoOverlay" class="todo-overlay">
+	<div id="todoPanel" class="todo-panel">
+		<button type="button" id="btnCloseTodo" class="btn-close-todo" title="閉じる">&times;</button>
+		<h3 class="todo-header">📌 <span id="todoTargetName">目標</span> のToDo</h3>
+		<ol id="todoList" class="todo-list">
+			<!-- 動的に追加されます -->
+		</ol>
+		<form id="todoAddForm" class="todo-add-form" onsubmit="return false;">
+			<input type="text" id="todoAddInput" class="todo-add-input" placeholder="新しいToDoを追加..." required>
+			<button type="submit" id="btnAddTask" class="btn-primary" style="padding: 8px 12px; font-size: 13px;">追加</button>
+		</form>
+	</div>
+</div>
+
+<script>
+// Notion Token ヘッダー自動付与付き fetch ラッパー
+async function apiFetch(url, options = {}) {
+	const token = document.getElementById('notionToken')?.value.trim();
+	options.headers = options.headers || {};
+	if (token) {
+		options.headers['x-notion-token'] = token;
+	}
+	return fetch(url, options);
+}
+
+const POS=['左上','上','右上','左','中央','右','左下','下','右下'];
+const POSIDX={'左上':0,'上':1,'右上':2,'左':3,'中央':4,'右':5,'左下':6,'下':7,'右下':8};
+const COLORS=['#5e9fe8','#eac26b','#72bc8f','#bf8eda','#de9255','#df84a8','#4fb9c9','#e97366'];
+
+const SAMPLE={
+  chartName:'大谷翔平 目標達成表（花巻東1年）',
+  bigGoal:'ドラ1 8球団',
+  themes:[
+    {
+      pos:'左上',
+      name:'体づくり',
+      subs:{
+        '左上':'体のケア',
+        '上':'サプリメントを飲む',
+        '右上':'FSQ 90kg',
+        '左':'柔軟性',
+        '中央':'体作り',
+        '右':'RSQ 130kg',
+        '左下':'スタミナ',
+        '下':'可動域',
+        '右下':'食事 夜7杯 朝3杯'
+      }
+    },
+    {
+      pos:'上',
+      name:'コントロール',
+      subs:{
+        '左上':'インステップ改善',
+        '上':'体幹強化',
+        '右上':'軸をぶらさない',
+        '左':'リリースポイントの安定',
+        '中央':'コントロール',
+        '右':'不安をなくす',
+        '左下':'下肢の強化',
+        '下':'体を開かない',
+        '右下':'メンタルコントロールをする'
+      }
+    },
+    {
+      pos:'右上',
+      name:'キレ',
+      subs:{
+        '左上':'角度をつける',
+        '上':'上からボールを叩く',
+        '右上':'リストの強化',
+        '左':'力まない',
+        '中央':'キレ',
+        '右':'下半身主導',
+        '左下':'ボールを前でリリース',
+        '下':'回転数アップ',
+        '右下':'可動域'
+      }
+    },
+    {
+      pos:'左',
+      name:'メンタル',
+      subs:{
+        '左上':'はっきりとした目標、目的を持つ',
+        '上':'一喜一憂しない',
+        '右上':'頭は冷静に心は熱く',
+        '左':'ピンチに強い',
+        '中央':'メンタル',
+        '右':'雰囲気に流されない',
+        '左下':'波をつくらない',
+        '下':'勝利への執念',
+        '右下':'仲間を思いやる心'
+      }
+    },
+    {
+      pos:'右',
+      name:'スピード 160km/h',
+      subs:{
+        '左上':'軸でまわる',
+        '上':'下肢の強化',
+        '右上':'体重増加',
+        '左':'体幹強化',
+        '中央':'スピード 160km/h',
+        '右':'肩周りの強化',
+        '左下':'可動域',
+        '下':'ライナーキャッチボール',
+        '右下':'ピッチングを増やす'
+      }
+    },
+    {
+      pos:'左下',
+      name:'人間性',
+      subs:{
+        '左上':'感性',
+        '上':'愛される人間性',
+        '右上':'計画性',
+        '左':'思いやり',
+        '右':'感謝',
+        '左下':'礼儀',
+        '下':'信頼される人間',
+        '右下':'継続力'
+      }
+    },
+    {
+      pos:'下',
+      name:'運',
+      subs:{
+        '左上':'あいさつ',
+        '上':'ゴミ拾い',
+        '右上':'部屋そうじ',
+        '左':'道具を大切に使う',
+        '右':'審判さんへの態度',
+        '左下':'プラス思考',
+        '下':'応援される人間になる',
+        '右下':'本を読む'
+      }
+    },
+    {
+      pos:'右下',
+      name:'変化球',
+      subs:{
+        '左上':'カウントボールを増やす',
+        '上':'フォーク完成',
+        '右上':'スライダーのキレ',
+        '左':'遅く落差のあるカーブ',
+        '右':'左打者への決め球',
+        '左下':'ストレートと同じフォームで投げる',
+        '下':'ストライクからボールに投げるコントロール',
+        '右下':'奥行きをイメージ'
+      }
+    }
+  ]
+};
+
+// 表記ゆれ修正 (サンプル内のキー修正)
+SAMPLE.themes.forEach(th => {
+	if (th.pos === 'right_down') th.pos = '右下';
+	if (th.pos === 'left_down') th.pos = '左下';
+	
+	const correctedSubs = {};
+	POS.forEach(p => {
+		correctedSubs[p] = '';
+	});
+	
+	Object.keys(th.subs).forEach(key => {
+		let newKey = key;
+		if (key === 'left') newKey = '左';
+		if (key === 'right') newKey = '右';
+		if (key === 'left_up') newKey = '左上';
+		if (key === 'right_up') newKey = '右上';
+		if (key === 'left_down') newKey = '左下';
+		if (key === 'right_down') newKey = '右下';
+		if (POSIDX[newKey] !== undefined) {
+			correctedSubs[newKey] = th.subs[key];
+		}
+	});
+	th.subs = correctedSubs;
+});
+
+let state = JSON.parse(JSON.stringify(SAMPLE));
+let currentPageId = null; // 現在編集中の Notion ページID
+let cachedCharts = []; // ロードされた既存チャート一覧
+let isSaving = false; // 保存処理が実行中かどうか
+let lastInputTime = 0; // 最後にユーザーが入力したタイムスタンプ
+let saveTimeout = null; // オートセーブのタイマーID
+let pollInterval = null; // ポーリング用のインターバルID
+
+let currentElementMap = {}; // ポジション ➔ NotionページID のマッピング
+let activeElementPageId = null; // 現在選択されているセルの Notion ページID
+let activeElementText = ""; // 現在選択されているセルのテキスト
+
+const grid = document.getElementById('grid');
+
+function setSyncStatus(type, text) {
+	const el = document.getElementById('syncStatus');
+	if (!el) return;
+	const iconEl = el.querySelector('.sync-icon');
+	const textEl = el.querySelector('.sync-text');
+	
+	el.className = 'sync-status-indicator';
+	
+	switch (type) {
+		case 'idle':
+			el.classList.add('sync-idle');
+			if (iconEl) iconEl.textContent = '☁️';
+			if (textEl) textEl.textContent = text || '同期オフ (未保存)';
+			break;
+		case 'dirty':
+			el.classList.add('sync-dirty');
+			if (iconEl) iconEl.textContent = '✏️';
+			if (textEl) textEl.textContent = text || '入力中...';
+			break;
+		case 'saving':
+			el.classList.add('sync-saving');
+			if (iconEl) iconEl.textContent = '⏳';
+			if (textEl) textEl.textContent = text || '保存中...';
+			break;
+		case 'synced':
+			el.classList.add('sync-synced');
+			if (iconEl) iconEl.textContent = '☁️';
+			if (textEl) textEl.textContent = text || '同期済み';
+			break;
+		case 'error':
+			el.classList.add('sync-error');
+			if (iconEl) iconEl.textContent = '❌';
+			if (textEl) textEl.textContent = text || '保存失敗';
+			break;
+	}
+}
+
+function triggerAutosave() {
+	lastInputTime = Date.now();
+	
+	if (!currentPageId) {
+		setSyncStatus('idle', '未保存 (同期オフ)');
+		return;
+	}
+	
+	setSyncStatus('dirty', '入力中...');
+	
+	if (saveTimeout) clearTimeout(saveTimeout);
+	saveTimeout = setTimeout(async () => {
+		await autoSave();
+	}, 2000);
+}
+
+async function autoSave() {
+	if (!currentPageId) return;
+	await saveData(false);
+}
+
+function startPolling() {
+	if (pollInterval) clearInterval(pollInterval);
+	pollInterval = setInterval(async () => {
+		await pollNotion();
+	}, 10000);
+}
+
+function stopPolling() {
+	if (pollInterval) {
+		clearInterval(pollInterval);
+		pollInterval = null;
+	}
+}
+
+async function pollNotion() {
+	if (!currentPageId || isSaving) return;
+	
+	// 最後の入力から5秒未満ならポーリング更新をスキップ
+	if (Date.now() - lastInputTime < 5000) {
+		return;
+	}
+	
+	const ep = document.getElementById('endpoint').value.trim();
+	if (!ep) return;
+	
+	const dsElem = document.getElementById('dsElem').value.trim();
+	const detailUrl = `${ep.split('?')[0]}/${currentPageId}` + (dsElem ? `?dataSourceElement=${dsElem}` : '');
+	
+	try {
+		const r = await apiFetch(detailUrl);
+		if (r.ok) {
+			const res = await r.json();
+			currentElementMap = res.elementMap || {};
+			const chart = res.chart;
+			if (chart && chart.state) {
+				const localStateStr = JSON.stringify(state);
+				const serverStateStr = JSON.stringify(chart.state);
+				
+				if (localStateStr !== serverStateStr) {
+					console.log("🔄 [Poll] Server data changed, updating frontend...");
+					
+					// 二重チェック
+					if (Date.now() - lastInputTime < 5000) {
+						console.log("🔄 [Poll] Aborted update due to recent local input.");
+						return;
+					}
+					
+					state = chart.state;
+					state.chartName = chart.chartName || state.chartName;
+					state.bigGoal = chart.bigGoal || state.bigGoal;
+					
+					// フォーカス情報を記憶
+					let activeCellCoords = null;
+					if (document.activeElement && document.activeElement.classList.contains('mcell')) {
+						activeCellCoords = {
+							br: document.activeElement.dataset.br,
+							bc: document.activeElement.dataset.bc
+						};
+					}
+					
+					render();
+					
+					// フォーカスを復元
+					if (activeCellCoords) {
+						const cell = document.querySelector(`.mcell[data-br="${activeCellCoords.br}"][data-bc="${activeCellCoords.bc}"]`);
+						if (cell) {
+							cell.focus();
+							try {
+								const range = document.createRange();
+								const sel = window.getSelection();
+								range.selectNodeContents(cell);
+								range.collapse(false);
+								sel.removeAllRanges();
+								sel.addRange(range);
+							} catch (e) {
+								console.error("Focus restoration range error:", e);
+							}
+						}
+					}
+					
+					const statusSelect = document.getElementById('statusSelect');
+					if (chart.status && statusSelect) {
+						statusSelect.value = chart.status;
+					}
+					
+					setSyncStatus('synced', '同期済み');
+					setStatus(`🔄 Notionの更新を自動反映しました。`);
+				}
+			}
+		}
+	} catch (e) {
+		console.warn("Failed to poll Notion:", e);
+	}
+}
+
+function themeByPos(p){
+	return state.themes.find(t=>t.pos===p);
+}
+
+function updateActiveInfo() {
+	const badge = document.getElementById('activeChartBadge');
+	const idDisplay = document.getElementById('activeChartIdDisplay');
+	if (currentPageId) {
+		badge.style.display = 'flex';
+		idDisplay.textContent = `ページID: ${currentPageId}`;
+	} else {
+		badge.style.display = 'none';
+	}
+}
+
+function render(){
+	grid.innerHTML='';
+	document.getElementById('chartName').value = state.chartName;
+	document.getElementById('bigGoal').value = state.bigGoal;
+	
+	// 9個の大ブロックをループ生成
+	for(let b=0;b<9;b++){
+		const mblock = document.createElement('div');
+		mblock.className = 'mblock';
+		mblock.dataset.bidx = b;
+		const pName = POS[b];
+		mblock.dataset.pos = pName;
+		
+		// ブロックダブルクリックでズームトグル
+		mblock.ondblclick = () => {
+			toggleZoom(pName);
+		};
+		
+		// 各ブロック内の9個のセルをループ生成
+		for(let i=0;i<9;i++){
+			const br = Math.floor(b / 3), bc = b % 3;
+			const ir = Math.floor(i / 3), ic = i % 3;
+			const R = br * 3 + ir;
+			const C = bc * 3 + ic;
+			
+			const cell=document.createElement('div');
+			cell.className='mcell';
+			cell.contentEditable='true';
+			cell.dataset.br=R;
+			cell.dataset.bc=C;
+			cell.tabIndex = b * 9 + i + 3;
+			
+			let kind='small',text='',ref=null;
+			
+			if(b===4){ // 中央ブロック
+				if(i===4){
+					kind='big';text=state.bigGoal;ref={t:'big'};
+				} else {
+					kind='mid';
+					const p=POS[i];
+					const th=themeByPos(p);
+					text=th?th.name:'';
+					ref={t:'midname',pos:p};
+					const ci=state.themes.indexOf(th);
+					if(th && ci !== -1) cell.style.background=COLORS[ci%8];
+				}
+			} else { // 周辺ブロック
+				const p=POS[b];
+				const th=themeByPos(p);
+				const ci=state.themes.indexOf(th);
+				
+				if(i===4){
+					kind='mid';
+					text=th?th.name:'';
+					ref={t:'midname',pos:p};
+					if(th && ci !== -1) cell.style.background=COLORS[ci%8];
+				} else {
+					kind='small';
+					const sp=POS[i];
+					text=th?th.subs[sp]:'';
+					ref={t:'sub',pos:p,sub:sp};
+				}
+			}
+			
+			cell.dataset.kind=kind;
+			cell.dataset.empty=(!text)?'true':'false';
+			cell.textContent=text;
+			
+			// イベントリスナー: 入力
+			cell.addEventListener('input',()=>{
+				writeBack(ref,cell.textContent.trim());
+				cell.dataset.empty=cell.textContent.trim()?'false':'true';
+			});
+			
+			// イベントリスナー: 矢印キー移動
+			cell.addEventListener('keydown', (e) => {
+				if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+				
+				let newR = R;
+				let newC = C;
+				
+				if (e.key === 'ArrowLeft' && !isCursorAtEdge(cell, true)) return;
+				if (e.key === 'ArrowRight' && !isCursorAtEdge(cell, false)) return;
+				
+				if (e.key === 'ArrowUp') newR = R - 1;
+				else if (e.key === 'ArrowDown') newR = R + 1;
+				else if (e.key === 'ArrowLeft') newC = C - 1;
+				else if (e.key === 'ArrowRight') newC = C + 1;
+				
+				if (newR >= 0 && newR < 9 && newC >= 0 && newC < 9) {
+					e.preventDefault();
+					const nextCell = document.querySelector(`.mcell[data-br="${newR}"][data-bc="${newC}"]`);
+					if (nextCell) {
+						// ズーム（フォーカス）モード中は同一ブロック内のみ移動可能
+						const isZoomActive = grid.classList.contains('zoom-active');
+						if (isZoomActive) {
+							const currentBlock = cell.closest('.mblock');
+							const nextBlock = nextCell.closest('.mblock');
+							if (currentBlock !== nextBlock) return;
+						}
+						
+						nextCell.focus();
+						
+						// カーソルを末尾に合わせる
+						const range = document.createRange();
+						const sel = window.getSelection();
+						range.selectNodeContents(nextCell);
+						range.collapse(false);
+						sel.removeAllRanges();
+						sel.addRange(range);
+					}
+				}
+			});
+			
+			// イベントリスナー: フォーカス連動ハイライトのみ
+			cell.addEventListener('focus',()=>{
+				mblock.classList.add('highlight-active');
+				
+				if (b === 4) { // 中央ブロック
+					if (i !== 4) {
+						const targetPos = POS[i];
+						const targetBlock = document.querySelector(`.mblock[data-pos="${targetPos}"]`);
+						if (targetBlock) targetBlock.classList.add('highlight-active');
+					}
+				} else { // 周辺ブロック
+					// 中央ブロックの対応する中目標マスをハイライト
+					const targetR = 3 + Math.floor(b / 3);
+					const targetC = 3 + (b % 3);
+					const centerMidCell = document.querySelector(`.mcell[data-br="${targetR}"][data-bc="${targetC}"]`);
+					if (centerMidCell) centerMidCell.classList.add('highlight-target');
+				}
+			});
+			
+			cell.addEventListener('blur',()=>{
+				document.querySelectorAll('.mblock').forEach(blk=>blk.classList.remove('highlight-active'));
+				document.querySelectorAll('.mcell').forEach(c=>c.classList.remove('highlight-target'));
+			});
+			
+			// セルラッパーの構築とToDo管理ボタンの追加
+			const wrapper = document.createElement('div');
+			wrapper.className = 'mcell-wrapper';
+			
+			const todoBtn = document.createElement('button');
+			todoBtn.type = 'button';
+			todoBtn.className = 'btn-cell-todo';
+			todoBtn.innerHTML = '📌';
+			todoBtn.title = 'ToDoを管理';
+			todoBtn.contentEditable = 'false';
+			todoBtn.tabIndex = -1; // Tab移動でボタンに入らないようにする
+			todoBtn.addEventListener('click', (e) => {
+				e.stopPropagation();
+				e.preventDefault();
+				openTodoModalForCell(kind, b, i, cell);
+			});
+			
+			wrapper.appendChild(cell);
+			wrapper.appendChild(todoBtn);
+			mblock.appendChild(wrapper);
+		}
+		grid.appendChild(mblock);
+	}
+}
+
+// 特定のセルのToDoモーダルを明示的に開く
+function openTodoModalForCell(kind, b, i, cell) {
+	let key = "";
+	if (kind === 'big') {
+		key = "中央:中央";
+	} else if (kind === 'mid') {
+		const pos = (b === 4) ? POS[i] : POS[b];
+		key = `${pos}:中央`;
+	} else {
+		const parentPos = POS[b];
+		const subPos = POS[i];
+		key = `${parentPos}:${subPos}`;
+	}
+	
+	const cellText = cell.textContent.trim();
+	const elementPageId = currentElementMap[key];
+	
+	const todoOverlay = document.getElementById('todoOverlay');
+	const todoTargetName = document.getElementById('todoTargetName');
+	const todoList = document.getElementById('todoList');
+	
+	if (todoTargetName) todoTargetName.textContent = cellText || "目標";
+	
+	if (todoOverlay) {
+		todoOverlay.classList.add('active');
+	}
+	
+	if (elementPageId) {
+		loadTasks(elementPageId, cellText);
+	} else {
+		activeElementPageId = null;
+		activeElementText = cellText;
+		
+		if (todoList) {
+			if (!currentPageId) {
+				todoList.innerHTML = '<li class="todo-empty">💡 Notionに保存すると、このマスにToDoを追加できるようになります。</li>';
+			} else {
+				todoList.innerHTML = '<li class="todo-empty">⏳ 同期の完了をお待ちください...<br>（自動保存の数秒後に自動でタスクが有効化されます）</li>';
+			}
+		}
+	}
+}
+
+function writeBack(ref,val){
+	if(!ref)return;
+	if(ref.t==='big') {
+		state.bigGoal=val;
+		document.getElementById('bigGoal').value = val;
+	} else if(ref.t==='midname'){
+		const th=themeByPos(ref.pos);
+		if(th) th.name=val;
+		syncMidNameCells(ref.pos, val);
+	} else if(ref.t==='sub'){
+		const th=themeByPos(ref.pos);
+		if(th) th.subs[ref.sub]=val;
+	}
+	triggerAutosave();
+}
+
+// 同一の中目標名を表示しているマスをリアルタイム同期する（カーソルを失わないため）
+function syncMidNameCells(pos, value) {
+	const cells = document.querySelectorAll('.mcell[data-kind="mid"]');
+	cells.forEach(cell => {
+		const R = parseInt(cell.dataset.br), C = parseInt(cell.dataset.bc);
+		const br=Math.floor(R/3), bc=Math.floor(C/3);
+		const bIdx=br*3+bc; const iIdx=(R%3)*3+(C%3);
+		
+		if ((bIdx === 4 && POS[iIdx] === pos) || (bIdx !== 4 && POS[bIdx] === pos && iIdx === 4)) {
+			if (document.activeElement !== cell) {
+				cell.textContent = value;
+				cell.dataset.empty = value ? 'false' : 'true';
+			}
+		}
+	});
+}
+
+// 入力同期とガード
+const chartNameEl = document.getElementById('chartName');
+if (chartNameEl) {
+	chartNameEl.addEventListener('input', e => {
+		state.chartName = e.target.value;
+		triggerAutosave();
+	});
+}
+
+const bigGoalEl = document.getElementById('bigGoal');
+if (bigGoalEl) {
+	bigGoalEl.addEventListener('input', e => {
+		state.bigGoal = e.target.value;
+		const bigCell = document.querySelector('.mcell[data-kind="big"]');
+		if (bigCell && document.activeElement !== bigCell) {
+			bigCell.textContent = e.target.value;
+			bigCell.dataset.empty = e.target.value ? 'false' : 'true';
+		}
+		triggerAutosave();
+	});
+}
+
+const statusSelectEl = document.getElementById('statusSelect');
+if (statusSelectEl) {
+	statusSelectEl.addEventListener('change', () => {
+		triggerAutosave();
+	});
+}
+
+function buildPayload(){
+	const elements = [];
+	elements.push({ 内容: state.bigGoal, 種別: '大目標', ポジション: '中央', 親: null, parentPos: null });
+	
+	state.themes.forEach(th => {
+		elements.push({ 内容: th.name, 種別: '中目標', ポジション: th.pos, 親: state.bigGoal, parentPos: '中央' });
+		POS.forEach(p => {
+			if (p === '中央') return;
+			elements.push({ 内容: th.subs[p] || '', 種別: '小目標', ポジション: p, 親: th.name, parentPos: th.pos });
+		});
+	});
+
+	return {
+		chart: {
+			"チャート名": state.chartName,
+			"大目標": state.bigGoal,
+			"盤面JSON": JSON.stringify(state)
+		},
+		elements
+	};
+}
+
+// 保存処理の共通関数
+async function saveData(isManual = false) {
+	if (isSaving) return;
+	isSaving = true;
+	
+	const ep = document.getElementById('endpoint').value.trim();
+	const payload = buildPayload();
+	
+	payload.dataSourceElement = document.getElementById('dsElem').value.trim() || undefined;
+	const statusSelect = document.getElementById('statusSelect');
+	payload.status = statusSelect ? statusSelect.value : undefined;
+
+	if (!ep) {
+		setStatus('⚠️ 保存先エンドポイントURLを設定してください。');
+		setSyncStatus('error', 'URL未設定');
+		isSaving = false;
+		return;
+	}
+	
+	setSyncStatus('saving', '保存中...');
+	if (isManual) {
+		if (currentPageId) {
+			setStatus('⏳ Notionに上書き中（古い要素を削除し、新しいマス要素をNotion DBに再構築しています。約15秒かかります）…');
+		} else {
+			setStatus('⏳ Notionに送信中（マスの個別要素をNotion DBに登録しています。約15秒かかります）…');
+		}
+	}
+	
+	try {
+		const url = currentPageId ? `${ep}/${currentPageId}` : ep;
+		const method = currentPageId ? 'PATCH' : 'POST';
+		
+		const r = await apiFetch(url, {
+			method: method,
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(payload)
+		});
+		
+		if (r.ok) {
+			const resData = await r.json();
+			const wasNew = !currentPageId;
+			if (wasNew && resData.chartId) {
+				currentPageId = resData.chartId;
+			}
+			updateActiveInfo();
+			setSyncStatus('synced', '同期済み');
+			setStatus(`✅ Notionに正常に保存しました！ (ID: ${currentPageId}, 要素数: ${resData.elementsCreated || 0})`);
+			if (wasNew) {
+				startPolling();
+			}
+			loadChartsList(); // 一覧更新
+		} else {
+			const errRes = await r.json().catch(() => ({}));
+			setStatus(`❌ 保存失敗: HTTP ${r.status} (${errRes.error || '不明なエラー'})`);
+			setSyncStatus('error', '保存失敗');
+		}
+	} catch (e) {
+		setStatus('❌ 送信エラー: ' + e.message + '（バックエンドが起動しているか、CORS設定を確認してください）');
+		setSyncStatus('error', '送信エラー');
+	} finally {
+		isSaving = false;
+	}
+}
+
+// 保存ボタン
+const btnSaveEl = document.getElementById('btnSave');
+if (btnSaveEl) {
+	btnSaveEl.onclick = async () => {
+		await saveData(true);
+	};
+}
+
+// Notionから既存のチャート一覧を取得
+async function loadChartsList() {
+	const ep = document.getElementById('endpoint').value.trim();
+	if (!ep) return;
+	
+	const dsElem = document.getElementById('dsElem').value.trim();
+	const listUrl = ep.split('?')[0] + (dsElem ? `?dataSourceElement=${dsElem}` : '');
+	const selectEl = document.getElementById('chartSelect');
+	if (!selectEl) return;
+	selectEl.innerHTML = '<option value="">-- ロード中... --</option>';
+	
+	try {
+		const r = await apiFetch(listUrl);
+		if (r.ok) {
+			const res = await r.json();
+			cachedCharts = res.charts || [];
+			
+			selectEl.innerHTML = '<option value="">-- チャートを選択 --</option>';
+			if (cachedCharts.length === 0) {
+				selectEl.innerHTML = '<option value="">(登録されたチャートなし)</option>';
+				const btnLoad = document.getElementById('btnLoad');
+				if (btnLoad) btnLoad.disabled = true;
+				return;
+			}
+			
+			cachedCharts.forEach(c => {
+				const opt = document.createElement('option');
+				opt.value = c.id;
+				opt.textContent = `${c.chartName || '無題'} (${c.bigGoal || '大目標なし'})`;
+				selectEl.appendChild(opt);
+			});
+			
+			const btnLoad = document.getElementById('btnLoad');
+			if (btnLoad) btnLoad.disabled = false;
+		} else {
+			selectEl.innerHTML = '<option value="">(一覧取得失敗)</option>';
+			const btnLoad = document.getElementById('btnLoad');
+			if (btnLoad) btnLoad.disabled = true;
+		}
+	} catch (e) {
+		console.error("Failed to load charts list:", e);
+		selectEl.innerHTML = '<option value="">(接続エラー)</option>';
+		const btnLoad = document.getElementById('btnLoad');
+		if (btnLoad) btnLoad.disabled = true;
+	}
+}
+
+// 選択したチャートを読み込む
+const btnLoadEl = document.getElementById('btnLoad');
+if (btnLoadEl) {
+	btnLoadEl.onclick = async () => {
+		const chartSelect = document.getElementById('chartSelect');
+		const chartId = chartSelect ? chartSelect.value : null;
+		if (!chartId) return;
+		
+		const ep = document.getElementById('endpoint').value.trim();
+		const dsElem = document.getElementById('dsElem').value.trim();
+		const detailUrl = `${ep.split('?')[0]}/${chartId}` + (dsElem ? `?dataSourceElement=${dsElem}` : '');
+		
+		setStatus('⏳ チャートを読み込み中…');
+		try {
+			const r = await apiFetch(detailUrl);
+			if (r.ok) {
+				const res = await r.json();
+				currentElementMap = res.elementMap || {};
+				const chart = res.chart;
+				if (chart && chart.state) {
+					state = chart.state;
+					currentPageId = chart.id;
+					
+					state.chartName = chart.chartName || state.chartName;
+					state.bigGoal = chart.bigGoal || state.bigGoal;
+					
+					updateActiveInfo();
+					render();
+					
+					const statusSelect = document.getElementById('statusSelect');
+					if (chart.status && statusSelect) {
+						statusSelect.value = chart.status;
+					}
+					
+					setSyncStatus('synced', '同期済み');
+					startPolling();
+					
+					setStatus(`✅ マンダラ「${state.chartName}」を正常に読み込みました。`);
+				} else {
+					setStatus('❌ チャートデータの復元に失敗しました（盤面JSONデータが存在しない可能性があります）。');
+				}
+			} else {
+				setStatus(`❌ 読み込み失敗: HTTP ${r.status}`);
+			}
+		} catch (e) {
+			setStatus(`❌ 読み込みエラー: ${e.message}`);
+		}
+	};
+}
+
+// 一覧リフレッシュ
+const btnRefreshListEl = document.getElementById('btnRefreshList');
+if (btnRefreshListEl) {
+	btnRefreshListEl.onclick = () => {
+		loadChartsList();
+		setStatus('🔄 Notionのチャート一覧を同期しました。');
+	};
+}
+
+// 新規クリアボタン
+const btnNewEl = document.getElementById('btnNew');
+if (btnNewEl) {
+	btnNewEl.onclick = () => {
+		// ズーム解除
+		toggleZoom('all');
+		
+		const emptyState = {
+			chartName: '',
+			bigGoal: '',
+			themes: POS.filter(p => p !== '中央').map(p => ({
+				pos: p,
+				name: '',
+				subs: POS.reduce((acc, subP) => {
+					if (subP !== '中央') acc[subP] = '';
+					return acc;
+					}, {})
+			}))
+		};
+		state = emptyState;
+		currentPageId = null;
+		stopPolling();
+		setSyncStatus('idle', '未保存 (同期オフ)');
+		updateActiveInfo();
+		render();
+		setStatus('✨ 盤面をクリアしました。新しいタイトルと目標を入力してください。');
+	};
+}
+
+// リセットボタン
+const btnResetEl = document.getElementById('btnReset');
+if (btnResetEl) {
+	btnResetEl.onclick = () => {
+		// ズーム解除
+		toggleZoom('all');
+		
+		state = JSON.parse(JSON.stringify(SAMPLE));
+		currentPageId = null;
+		stopPolling();
+		setSyncStatus('idle', '未保存 (同期オフ)');
+		updateActiveInfo();
+		render();
+		setStatus('🔄 サンプル（大谷翔平）にリセットしました。');
+	};
+}
+
+// 新規コピー作成（ID紐付け解除）
+const btnCloneEl = document.getElementById('btnClone');
+if (btnCloneEl) {
+	btnCloneEl.onclick = () => {
+		currentPageId = null;
+		stopPolling();
+		setSyncStatus('idle', '未保存 (同期オフ)');
+		updateActiveInfo();
+		setStatus('✨ 現在の盤面を新規作成用の盤面としてコピーしました（上書きではなく新規保存になります）。');
+	};
+}
+
+// IDコピー
+const btnCopyIdEl = document.getElementById('btnCopyId');
+if (btnCopyIdEl) {
+	btnCopyIdEl.onclick = async () => {
+		if (currentPageId) {
+			await navigator.clipboard.writeText(currentPageId);
+			setStatus('📋 ページIDをコピーしました。');
+		}
+	};
+}
+
+// JSON出力表示トグル
+const btnJsonEl = document.getElementById('btnJson');
+if (btnJsonEl) {
+	btnJsonEl.onclick = () => {
+		const t = document.getElementById('jsonout');
+		if (t) {
+			if (t.style.display === 'block') {
+				t.style.display = 'none';
+			} else {
+				t.style.display = 'block';
+				t.value = JSON.stringify(buildPayload(), null, 2);
+			}
+		}
+	};
+}
+
+// JSONコピー
+const btnCopyEl = document.getElementById('btnCopy');
+if (btnCopyEl) {
+	btnCopyEl.onclick = async () => {
+		await navigator.clipboard.writeText(JSON.stringify(buildPayload(), null, 2));
+		setStatus('✅ JSONをクリップボードにコピーしました。');
+	};
+}
+
+function setStatus(m){
+	document.getElementById('status').textContent=m;
+}
+
+// サイドバーの開閉トグル
+const btnToggleSidebar = document.getElementById('btnToggleSidebar');
+const appContainer = document.querySelector('.app-container');
+const toggleIcon = document.getElementById('toggleIcon');
+
+if (btnToggleSidebar && appContainer) {
+	btnToggleSidebar.onclick = () => {
+		const isCollapsed = appContainer.classList.toggle('sidebar-collapsed');
+		if (toggleIcon) toggleIcon.textContent = isCollapsed ? '▶' : '◀';
+	};
+}
+
+// カーソルが要素の端にあるか判定（矢印キーセル移動の競合防止用）
+function isCursorAtEdge(element, toStart) {
+	const sel = window.getSelection();
+	if (!sel.rangeCount) return true;
+	const range = sel.getRangeAt(0);
+	
+	if (!element.textContent) return true;
+	
+	if (toStart) {
+		if (range.startOffset === 0) return true;
+		const node = range.startContainer;
+		if (node.nodeType === Node.TEXT_NODE && range.startOffset === 0) return true;
+	} else {
+		if (range.startOffset === element.textContent.length) return true;
+		const node = range.startContainer;
+		if (node.nodeType === Node.TEXT_NODE && range.startOffset === node.length) return true;
+	}
+	return false;
+}
+
+// ズーム（フォーカス）モード切り替え
+function toggleZoom(target) {
+	const gridEl = document.getElementById('grid');
+	const blocks = document.querySelectorAll('.mblock');
+	const tabs = document.querySelectorAll('.block-selector-tabs .tab-btn');
+	if (!gridEl) return;
+	
+	const isCurrentlyZoomed = gridEl.classList.contains('zoom-active');
+	const activeZoomTarget = Array.from(blocks).find(b => b.classList.contains('zoomed'))?.dataset.pos || null;
+	
+	tabs.forEach(btn => btn.classList.remove('active'));
+	
+	if (target === 'all' || (isCurrentlyZoomed && activeZoomTarget === target)) {
+		// ズーム解除
+		gridEl.classList.remove('zoom-active');
+		blocks.forEach(b => b.classList.remove('zoomed'));
+		const allTab = Array.from(tabs).find(t => t.dataset.target === 'all');
+		if (allTab) allTab.classList.add('active');
+		setStatus('🌐 マンダラチャート全体を表示しました。');
+	} else {
+		// ズームイン
+		gridEl.classList.add('zoom-active');
+		blocks.forEach(b => {
+			if (b.dataset.pos === target) {
+				b.classList.add('zoomed');
+			} else {
+				b.classList.remove('zoomed');
+			}
+		});
+		const targetTab = Array.from(tabs).find(t => t.dataset.target === target);
+		if (targetTab) targetTab.classList.add('active');
+		setStatus(`🔍 ブロック「${target}」をズーム（フォーカス）表示しました。`);
+	}
+}
+
+// ブロック選択タブのイベントリスナー初期化
+function initBlockSelectorTabs() {
+	document.querySelectorAll('.block-selector-tabs .tab-btn').forEach(btn => {
+		btn.onclick = () => {
+			const target = btn.dataset.target;
+			toggleZoom(target);
+		};
+	});
+}
+
+let dragSrcEl = null;
+
+function handleDragStart(e) {
+	dragSrcEl = this;
+	this.classList.add('dragging');
+	e.dataTransfer.effectAllowed = 'move';
+	e.dataTransfer.setData('text/plain', this.dataset.id);
+}
+
+function handleDragOver(e) {
+	if (e.preventDefault) {
+		e.preventDefault();
+	}
+	e.dataTransfer.dropEffect = 'move';
+	return false;
+}
+
+function handleDragEnter(e) {
+	this.classList.add('over');
+}
+
+function handleDragLeave(e) {
+	this.classList.remove('over');
+}
+
+function handleDrop(e) {
+	e.stopPropagation();
+	e.preventDefault();
+	
+	if (dragSrcEl !== this) {
+		const list = this.parentNode;
+		const allItems = Array.from(list.querySelectorAll('.todo-item'));
+		const srcIdx = allItems.indexOf(dragSrcEl);
+		const destIdx = allItems.indexOf(this);
+		
+		if (srcIdx < destIdx) {
+			list.insertBefore(dragSrcEl, this.nextSibling);
+		} else {
+			list.insertBefore(dragSrcEl, this);
+		}
+		
+		saveTaskOrder(list);
+	}
+	return false;
+}
+
+function handleDragEnd(e) {
+	this.classList.remove('dragging');
+	document.querySelectorAll('.todo-item').forEach(item => {
+		item.classList.remove('over');
+	});
+}
+
+// ドロップした並び順を Notion へ保存する
+async function saveTaskOrder(listElement) {
+	const items = Array.from(listElement.querySelectorAll('.todo-item'));
+	const orders = items.map((item, index) => ({
+		id: item.dataset.id,
+		order: index + 1
+	}));
+
+	setStatus('⏳ ToDoの順序を保存しています…');
+	const ep = document.getElementById('endpoint').value.trim();
+	const orderProp = document.getElementById('propTaskOrder').value.trim() || '順序';
+	const url = `${ep.split('?')[0].replace(/\/mandala$/, '')}/tasks/reorder?orderProp=${encodeURIComponent(orderProp)}`;
+
+	try {
+		const r = await apiFetch(url, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ orders })
+		});
+
+		if (r.ok) {
+			setStatus('✅ ToDoの順序をNotionに保存しました。');
+		} else {
+			const err = await r.json().catch(() => ({}));
+			setStatus('❌ 順序保存失敗: ' + (err.error || r.statusText));
+		}
+	} catch (e) {
+		console.error("Failed to reorder tasks:", e);
+		setStatus('❌ 接続エラーで順序を保存できませんでした。');
+	}
+}
+
+// ToDoリスト読み込み
+async function loadTasks(elementPageId, text) {
+	activeElementPageId = elementPageId;
+	activeElementText = text;
+	
+	const todoOverlay = document.getElementById('todoOverlay');
+	const todoTargetName = document.getElementById('todoTargetName');
+	const todoList = document.getElementById('todoList');
+	if (!todoOverlay || !todoTargetName || !todoList) return;
+	
+	todoTargetName.textContent = text || "無題";
+	todoOverlay.classList.add('active');
+	todoList.innerHTML = '<li class="todo-empty">⏳ タスクを読み込み中...</li>';
+	
+	const ep = document.getElementById('endpoint').value.trim();
+	const taskDbId = document.getElementById('dsTask').value.trim();
+	const relProp = document.getElementById('propTaskRel').value.trim();
+	const orderProp = document.getElementById('propTaskOrder').value.trim() || '順序';
+	
+	if (!taskDbId) {
+		todoList.innerHTML = '<li class="todo-empty">⚠️ 接続設定で「NotionタスクDB ID」を入力してください。</li>';
+		return;
+	}
+	
+	const url = `${ep.split('?')[0].replace(/\/mandala$/, '')}/mandala-elements/${elementPageId}/tasks?taskDbId=${taskDbId}&relationProp=${encodeURIComponent(relProp)}&orderProp=${encodeURIComponent(orderProp)}`;
+	
+	try {
+		const r = await apiFetch(url);
+		if (r.ok) {
+			const res = await r.json();
+			const tasks = res.tasks || [];
+			
+			if (tasks.length === 0) {
+				todoList.innerHTML = '<li class="todo-empty">📌 タスクがありません。<br>新しいToDoを追加してみましょう！</li>';
+				return;
+			}
+			
+			todoList.innerHTML = '';
+			tasks.forEach(task => {
+				const li = document.createElement('li');
+				li.className = 'todo-item';
+				li.dataset.id = task.id;
+				li.draggable = true;
+				
+				const handle = document.createElement('span');
+				handle.className = 'drag-handle';
+				handle.innerHTML = '⠿';
+				
+				const label = document.createElement('label');
+				label.className = `todo-item-label ${task.completed ? 'completed' : ''}`;
+				
+				const checkbox = document.createElement('input');
+				checkbox.type = 'checkbox';
+				checkbox.className = 'todo-item-checkbox';
+				checkbox.checked = task.completed;
+				checkbox.onclick = async (e) => {
+					e.stopPropagation();
+					await toggleTask(task.id, checkbox.checked, label);
+				};
+				
+				const textNode = document.createTextNode(task.title || '無題');
+				
+				label.appendChild(checkbox);
+				label.appendChild(textNode);
+				
+				const btnDel = document.createElement('button');
+				btnDel.type = 'button';
+				btnDel.className = 'btn-delete-task';
+				btnDel.innerHTML = '🗑️';
+				btnDel.onclick = async (e) => {
+					e.stopPropagation();
+					if (confirm('このToDoを削除してもよろしいですか？')) {
+						await deleteTask(task.id);
+					}
+				};
+				
+				li.appendChild(handle);
+				li.appendChild(label);
+				li.appendChild(btnDel);
+				
+				li.addEventListener('dragstart', handleDragStart);
+				li.addEventListener('dragover', handleDragOver);
+				li.addEventListener('dragenter', handleDragEnter);
+				li.addEventListener('dragleave', handleDragLeave);
+				li.addEventListener('drop', handleDrop);
+				li.addEventListener('dragend', handleDragEnd);
+				
+				todoList.appendChild(li);
+			});
+		} else {
+			const err = await r.json().catch(() => ({}));
+			todoList.innerHTML = `<li class="todo-empty">❌ タスクの取得失敗 (${err.error || r.statusText})</li>`;
+		}
+	} catch (e) {
+		console.error("Failed to load tasks:", e);
+		todoList.innerHTML = '<li class="todo-empty">❌ 接続エラーが発生しました。</li>';
+	}
+}
+
+// ToDo追加
+async function createTask() {
+	if (!activeElementPageId) return;
+	
+	const input = document.getElementById('todoAddInput');
+	const title = input ? input.value.trim() : '';
+	if (!title) return;
+	
+	const ep = document.getElementById('endpoint').value.trim();
+	const taskDbId = document.getElementById('dsTask').value.trim();
+	const relProp = document.getElementById('propTaskRel').value.trim();
+	const titleProp = document.getElementById('propTaskTitle').value.trim();
+	const orderProp = document.getElementById('propTaskOrder').value.trim() || '順序';
+	
+	const url = `${ep.split('?')[0].replace(/\/mandala$/, '')}/mandala-elements/${activeElementPageId}/tasks?taskDbId=${taskDbId}&relationProp=${encodeURIComponent(relProp)}&titleProp=${encodeURIComponent(titleProp)}&orderProp=${encodeURIComponent(orderProp)}`;
+	
+	if (input) {
+		input.value = '';
+		input.disabled = true;
+	}
+	const btn = document.getElementById('btnAddTask');
+	if (btn) btn.disabled = true;
+	
+	try {
+		const r = await apiFetch(url, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ title })
+		});
+		
+		if (r.ok) {
+			setStatus('✅ 新しいToDoをNotionに登録しました。');
+			await loadTasks(activeElementPageId, activeElementText);
+		} else {
+			const err = await r.json().catch(() => ({}));
+			setStatus('❌ ToDoの追加失敗: ' + (err.error || r.statusText));
+			await loadTasks(activeElementPageId, activeElementText);
+		}
+	} catch (e) {
+		console.error("Failed to create task:", e);
+		setStatus('❌ 接続エラーでToDoを追加できませんでした。');
+	} finally {
+		if (input) input.disabled = false;
+		if (btn) btn.disabled = false;
+	}
+}
+
+// ToDo状態変更（チェックボックス連動）
+async function toggleTask(taskId, completed, labelElement) {
+	const ep = document.getElementById('endpoint').value.trim();
+	const url = `${ep.split('?')[0].replace(/\/mandala$/, '')}/tasks/${taskId}`;
+	
+	if (completed) {
+		labelElement.classList.add('completed');
+	} else {
+		labelElement.classList.remove('completed');
+	}
+	
+	try {
+		const r = await apiFetch(url, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ completed })
+		});
+		if (r.ok) {
+			setStatus(`✅ ToDoを ${completed ? '完了' : '未完了'} に更新しました。`);
+		} else {
+			const err = await r.json().catch(() => ({}));
+			setStatus('❌ 更新失敗: ' + (err.error || r.statusText));
+			await loadTasks(activeElementPageId, activeElementText);
+		}
+	} catch (e) {
+		console.error("Failed to update task:", e);
+		setStatus('❌ 接続エラーでToDoを更新できませんでした。');
+		await loadTasks(activeElementPageId, activeElementText);
+	}
+}
+
+// ToDo削除
+async function deleteTask(taskId) {
+	const ep = document.getElementById('endpoint').value.trim();
+	const url = `${ep.split('?')[0].replace(/\/mandala$/, '')}/tasks/${taskId}`;
+	
+	try {
+		const r = await apiFetch(url, {
+			method: 'DELETE'
+		});
+		if (r.ok) {
+			setStatus('🗑️ ToDoを削除しました。');
+			await loadTasks(activeElementPageId, activeElementText);
+		} else {
+			const err = await r.json().catch(() => ({}));
+			setStatus('❌ 削除失敗: ' + (err.error || r.statusText));
+		}
+	} catch (e) {
+		console.error("Failed to delete task:", e);
+		setStatus('❌ 接続エラーでToDoを削除できませんでした。');
+	}
+}
+
+// 接続設定のローカルストレージ同期
+function loadSettings() {
+	const savedEndpoint = localStorage.getItem('mandala_endpoint');
+	if (savedEndpoint) {
+		// 本番環境(HTTPS)で開いている場合にローカルのHTTPエンドポイントが保存されていたら、自動で本番URLに書き換える
+		if (window.location.protocol === 'https:' && savedEndpoint.startsWith('http://localhost')) {
+			const newEp = window.location.origin + "/mandala";
+			document.getElementById('endpoint').value = newEp;
+			localStorage.setItem('mandala_endpoint', newEp);
+		} else {
+			document.getElementById('endpoint').value = savedEndpoint;
+		}
+	} else {
+		document.getElementById('endpoint').value = window.location.origin + "/mandala";
+	}
+	if (localStorage.getItem('mandala_notionToken')) {
+		document.getElementById('notionToken').value = localStorage.getItem('mandala_notionToken');
+	}
+	if (localStorage.getItem('mandala_dsElem')) {
+		document.getElementById('dsElem').value = localStorage.getItem('mandala_dsElem');
+	}
+	if (localStorage.getItem('mandala_dsTask')) {
+		document.getElementById('dsTask').value = localStorage.getItem('mandala_dsTask');
+	}
+	if (localStorage.getItem('mandala_propTaskRel')) {
+		document.getElementById('propTaskRel').value = localStorage.getItem('mandala_propTaskRel');
+	}
+	if (localStorage.getItem('mandala_propTaskTitle')) {
+		document.getElementById('propTaskTitle').value = localStorage.getItem('mandala_propTaskTitle');
+	}
+	if (localStorage.getItem('mandala_propTaskOrder')) {
+		document.getElementById('propTaskOrder').value = localStorage.getItem('mandala_propTaskOrder');
+	}
+}
+
+function saveSettings() {
+	localStorage.setItem('mandala_endpoint', document.getElementById('endpoint').value.trim());
+	localStorage.setItem('mandala_notionToken', document.getElementById('notionToken').value.trim());
+	localStorage.setItem('mandala_dsElem', document.getElementById('dsElem').value.trim());
+	localStorage.setItem('mandala_dsTask', document.getElementById('dsTask').value.trim());
+	localStorage.setItem('mandala_propTaskRel', document.getElementById('propTaskRel').value.trim());
+	localStorage.setItem('mandala_propTaskTitle', document.getElementById('propTaskTitle').value.trim());
+	localStorage.setItem('mandala_propTaskOrder', document.getElementById('propTaskOrder').value.trim());
+}
+
+// 設定変更時リスナー登録
+const settingInputs = ['endpoint', 'notionToken', 'dsElem', 'dsTask', 'propTaskRel', 'propTaskTitle', 'propTaskOrder'];
+settingInputs.forEach(id => {
+	const el = document.getElementById(id);
+	if (el) {
+		el.addEventListener('input', saveSettings);
+	}
+});
+
+// ToDoフォーム送信リスナー
+const todoAddForm = document.getElementById('todoAddForm');
+if (todoAddForm) {
+	todoAddForm.addEventListener('submit', (e) => {
+		e.preventDefault();
+		createTask();
+	});
+}
+
+// Notion上にタスク用データベースを新規作成する
+const btnCreateTaskDb = document.getElementById('btnCreateTaskDb');
+if (btnCreateTaskDb) {
+	btnCreateTaskDb.onclick = async () => {
+		if (!currentPageId) {
+			alert('⚠️ タスク用DBを作成するには、まずマンダラチャートをNotionに保存（または読み込み）して上書きモードにしてください。');
+			return;
+		}
+		
+		const elementDbId = document.getElementById('dsElem').value.trim();
+		const ep = document.getElementById('endpoint').value.trim();
+		const relProp = document.getElementById('propTaskRel').value.trim();
+		const titleProp = document.getElementById('propTaskTitle').value.trim();
+		
+		if (confirm('Notion上に新しいタスク用データベースを作成し、このチャートに紐付けますか？\n（マスの要素DBとの双方向リレーションが自動設定されます）')) {
+			btnCreateTaskDb.disabled = true;
+			btnCreateTaskDb.textContent = '⏳ 作成中';
+			setStatus('⏳ Notion上にタスクDBを自動作成しています…');
+			
+			try {
+				const url = `${ep.split('?')[0].replace(/\/mandala$/, '')}/create-task-db`;
+				const r = await apiFetch(url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						parentPageId: currentPageId,
+						elementDbId: elementDbId || undefined,
+						relationProp: relProp || undefined,
+						titleProp: titleProp || undefined
+					})
+				});
+				
+				if (r.ok) {
+					const data = await r.json();
+					if (data.taskDbId) {
+						document.getElementById('dsTask').value = data.taskDbId;
+						saveSettings();
+						setStatus(`✅ Notion上にタスクDBを新規作成しました！ (ID: ${data.taskDbId})`);
+						alert(`✅ Notion上にタスクDBを新規作成し、接続設定に自動反映しました！\n\n新設DB ID: ${data.taskDbId}`);
+					} else {
+						setStatus('❌ 作成失敗: レスポンスにデータベースIDが含まれていません。');
+					}
+				} else {
+					const err = await r.json().catch(() => ({}));
+					setStatus(`❌ 作成失敗: ${err.error || r.statusText}`);
+					alert(`❌ 作成失敗: ${err.error || r.statusText}`);
+				}
+			} catch (e) {
+				console.error("Failed to create task DB:", e);
+				setStatus(`❌ 作成エラー: ${e.message}`);
+				alert(`❌ 作成エラー: ${e.message}`);
+			} finally {
+				btnCreateTaskDb.disabled = false;
+				btnCreateTaskDb.textContent = '➕作成';
+			}
+		}
+	};
+}
+
+// ToDo モーダルを閉じる
+function closeTodoModal() {
+	const overlay = document.getElementById('todoOverlay');
+	if (overlay) {
+		overlay.classList.remove('active');
+	}
+	if (document.activeElement && document.activeElement.classList.contains('mcell')) {
+		document.activeElement.blur();
+	}
+}
+
+// ×ボタンで閉じる
+const btnCloseTodo = document.getElementById('btnCloseTodo');
+if (btnCloseTodo) {
+	btnCloseTodo.addEventListener('click', closeTodoModal);
+}
+
+// 背景オーバーレイクリックで閉じる
+const todoOverlay = document.getElementById('todoOverlay');
+if (todoOverlay) {
+	todoOverlay.addEventListener('click', (e) => {
+		if (e.target === todoOverlay) {
+			closeTodoModal();
+		}
+	});
+}
+
+// 初期化
+loadSettings();
+updateActiveInfo();
+initBlockSelectorTabs();
+render();
+setTimeout(loadChartsList, 500);
+
+</script>
+</body>
+</html>
